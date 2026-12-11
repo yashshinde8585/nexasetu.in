@@ -1,5 +1,5 @@
 /// <reference types="vitest" />
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react'; // standard plugin (compatible with Vite 8)
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -45,8 +45,37 @@ const vendorGroups = {
 };
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react()],
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, __dirname, '');
+  const rawTarget =
+    env.VITE_PROXY_TARGET || env.VITE_BACKEND_URL || 'http://127.0.0.1:5000';
+  const proxyTarget = rawTarget.replace('://localhost:', '://127.0.0.1:');
+
+  const attachProxyErrorHandler = (proxy) => {
+    let lastLog = 0;
+    proxy.on('error', (err, _req, res) => {
+      const now = Date.now();
+      if (now - lastLog > 5000) {
+        lastLog = now;
+        console.warn(
+          `[vite-proxy] Backend unreachable at ${proxyTarget} (${err.code || err.message}). Ensure NexaSetu-Backend is running.`
+        );
+      }
+      if (res && !res.headersSent && typeof res.writeHead === 'function') {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            status: 'error',
+            code: 'BACKEND_UNAVAILABLE',
+            message: `Backend server is not reachable at ${proxyTarget}. Please start NexaSetu-Backend.`,
+          })
+        );
+      }
+    });
+  };
+
+  return {
+    plugins: [react()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -79,13 +108,15 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: proxyTarget,
         changeOrigin: true,
+        configure: attachProxyErrorHandler,
       },
       '/socket.io': {
-        target: 'http://localhost:5000',
+        target: proxyTarget,
         ws: true,
         changeOrigin: true,
+        configure: attachProxyErrorHandler,
       },
     },
   },
@@ -97,4 +128,5 @@ export default defineConfig({
     setupFiles: ['./src/test-setup.js'],
     include: ['src/**/*.{test,spec}.{js,jsx}'],
   },
+  };
 });
