@@ -1,7 +1,7 @@
 import React from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
+import notify from '../../services/toastService';
 import TaskService from '../../api/taskApi';
 import {
   Calendar,
@@ -99,10 +99,10 @@ const TaskDetailPage = () => {
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['task', taskId] });
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
-      toast.success(`Task status updated to ${getStatusTitle(variables.status)}`);
+      notify.success(`Task status updated to ${getStatusTitle(variables.status)}`);
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to update task status');
+      notify.error(err, { fallback: 'Failed to update task status' });
     },
   });
 
@@ -114,13 +114,13 @@ const TaskDetailPage = () => {
       setIsBlockModalOpen(false);
       setBlockReason('');
       if (variables.blocked) {
-        toast.success('Task marked as blocked');
+        notify.success('Task marked as blocked');
       } else {
-        toast.success('Task unblocked');
+        notify.success('Task unblocked');
       }
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to update task block status');
+      notify.error(err, { fallback: 'Failed to update task block status' });
     },
   });
 
@@ -142,10 +142,10 @@ const TaskDetailPage = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['task', taskId] });
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
-      toast.success('Due date updated');
+      notify.success('Due date updated');
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to update task');
+      notify.error(err, { fallback: 'Failed to update task' });
     },
   });
 
@@ -155,10 +155,10 @@ const TaskDetailPage = () => {
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['task', taskId] });
       setReviewNotes('');
-      toast.success(`Task review ${variables.result}`);
+      notify.success(`Task review ${variables.result}`);
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || 'Failed to submit review');
+      notify.error(err, { fallback: 'Failed to submit review' });
     },
   });
 

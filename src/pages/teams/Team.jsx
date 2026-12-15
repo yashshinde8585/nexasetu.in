@@ -30,7 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import notify from '../../services/toastService';
 
 // Context & Services
 import { useAuth } from '../../context/AuthContext';
@@ -313,10 +313,10 @@ const Team = () => {
     try {
       setActionLoading((prev) => ({ ...prev, updating: memberId }));
       await TeamService.updateMemberProject(memberId, projectId);
-      toast.success('Project sector reallocated successfully.');
+      notify.success('Project assignment updated.');
       fetchData();
     } catch (err) {
-      toast.error('Failed to update project assignment.');
+      notify.error(err, { fallback: 'Failed to update project assignment.' });
     } finally {
       setActionLoading((prev) => ({ ...prev, updating: null }));
       setMenuAnchor(null);
@@ -329,10 +329,10 @@ const Team = () => {
     try {
       setActionLoading((prev) => ({ ...prev, updating: invitationId }));
       await TeamService.removeInvitation(invitationId);
-      toast.success('Invitation revoked successfully.');
+      notify.success('Invitation revoked successfully.');
       fetchData();
     } catch (err) {
-      toast.error('Failed to revoke invitation.');
+      notify.error(err, { fallback: 'Failed to revoke invitation.' });
     } finally {
       setActionLoading((prev) => ({ ...prev, updating: null }));
       setModalConfig((prev) => ({ ...prev, isOpen: false }));
@@ -345,12 +345,12 @@ const Team = () => {
     try {
       setActionLoading((prev) => ({ ...prev, updating: memberId }));
       await AdminService.deactivateUser(memberId, targetStatus);
-      toast.success(
+      notify.success(
         `User membership ${targetStatus === 'Active' ? 'reactivated' : 'deactivated'} successfully.`
       );
       fetchData();
     } catch (err) {
-      toast.error('Failed to toggle user active status.');
+      notify.error(err, { fallback: 'Failed to update member status.' });
     } finally {
       setActionLoading((prev) => ({ ...prev, updating: null }));
       setModalConfig((prev) => ({ ...prev, isOpen: false }));
@@ -361,8 +361,9 @@ const Team = () => {
    * CSV Directory Exporter
    */
   const handleExportCSV = async () => {
+    let toastId;
     try {
-      const toastId = toast.loading('Preparing CSV export...');
+      toastId = notify.loading('Preparing CSV export...');
       const res = await TeamService.getMembers({
         limit: 10000,
         search: debouncedSearch,
@@ -370,7 +371,7 @@ const Team = () => {
       const exportItems = res?.items || [];
 
       if (!exportItems.length) {
-        toast.error('No data to export', { id: toastId });
+        notify.error('No data to export', { id: toastId });
         return;
       }
 
@@ -422,9 +423,9 @@ const Team = () => {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      toast.success('Directory CSV exported.', { id: toastId });
+      notify.success('Directory CSV exported.', { id: toastId });
     } catch (error) {
-      toast.error('Failed to export CSV');
+      notify.error(error, { id: toastId, fallback: 'Failed to export CSV' });
     }
   };
 
@@ -1633,12 +1634,12 @@ const Team = () => {
             { userId, role },
             {
               onSuccess: () => {
-                toast.success('User role updated');
+                notify.success('User role updated');
                 setEditingUser(null);
                 fetchData();
               },
               onError: (err) => {
-                toast.error(err?.message || 'Failed to update user role');
+                notify.error(err, { fallback: 'Failed to update user role' });
               },
             }
           );
@@ -1648,14 +1649,14 @@ const Team = () => {
             { userId, status },
             {
               onSuccess: () => {
-                toast.success(
+                notify.success(
                   `User successfully ${status === 'Active' ? 'activated' : 'deactivated'}`
                 );
                 setEditingUser(null);
                 fetchData();
               },
               onError: (err) => {
-                toast.error(err?.message || 'Failed to update user status');
+                notify.error(err, { fallback: 'Failed to update user status' });
               },
             }
           );

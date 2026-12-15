@@ -8,7 +8,7 @@ import {
   Trash2,
   UserCheck,
 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import notify from '../../../../services/toastService';
 
 const SquadDirectiveTab = ({ teams = [], deleteTeamMutation }) => {
   const navigate = useNavigate();
@@ -98,12 +98,12 @@ const SquadDirectiveTab = ({ teams = [], deleteTeamMutation }) => {
                       ) {
                         deleteTeamMutation.mutate(teamId, {
                           onSuccess: () => {
-                            toast.success('Team successfully deleted');
+                            notify.success('Team successfully deleted');
                           },
                           onError: (err) => {
-                            toast.error(
-                              err?.message || 'Failed to delete team'
-                            );
+                            notify.error(err, {
+                              fallback: 'Failed to delete team',
+                            });
                           },
                         });
                       }

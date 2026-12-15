@@ -12,7 +12,7 @@ import {
   User,
   AlertCircle,
 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import notify from '../../../services/toastService';
 
 const TeamBuilderForm = ({
   title = 'Create New Team',
@@ -65,9 +65,7 @@ const TeamBuilderForm = ({
 
     // If member is the designated lead, notify user that lead must remain in the team
     if (userId === lead && selectedMembers.includes(userId)) {
-      toast('The designated team lead must remain a team member.', {
-        icon: 'ℹ️',
-      });
+      notify.info('The designated team lead must remain a team member.');
       return;
     }
 
@@ -81,9 +79,7 @@ const TeamBuilderForm = ({
   const removeMember = (userId) => {
     if (!userId) return;
     if (userId === lead) {
-      toast('The designated team lead must remain a team member.', {
-        icon: 'ℹ️',
-      });
+      notify.info('The designated team lead must remain a team member.');
       return;
     }
     setSelectedMembers((prev) => prev.filter((id) => id !== userId));
@@ -122,7 +118,7 @@ const TeamBuilderForm = ({
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
-      toast.error('Please fill in all required fields.');
+      notify.error('Please fill in all required fields.');
       return;
     }
 

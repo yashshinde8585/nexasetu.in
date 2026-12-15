@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { normalizeError } from './apiUtils';
-import toast from 'react-hot-toast';
+import notify from '../services/toastService';
 import MetricsService from './metricsApi';
 
 const api = axios.create({
@@ -111,30 +111,6 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
-const getSuccessMessage = (method, url) => {
-  const m = method?.toLowerCase();
-  if (url.includes('/auth/reset-password') && m === 'post')
-    return 'PASSWORD_RESET_SUCCESSFUL';
-  if (url.includes('/auth/register') && m === 'post')
-    return 'WORKSPACE_INITIALIZED_SUCCESSFULLY';
-  if (url.includes('/projects') && m === 'post')
-    return 'PROJECT_INITIALIZED_SUCCESSFULLY';
-  if (url.includes('/projects') && m === 'patch')
-    return 'PROJECT_STATE_SYNCHRONIZED';
-  if (url.includes('/team/invite') && m === 'post')
-    return 'INVITATIONS_SENT_SUCCESSFULLY';
-  if (url.includes('/team/revoke') && m === 'post')
-    return 'INVITATION_REVOKED_SUCCESSFULLY';
-  if (url.includes('/tasks') && url.includes('/status') && m === 'patch')
-    return 'STATUS_SYNCHRONIZED';
-  if (url.includes('/tasks') && url.includes('/blockage') && m === 'patch')
-    return 'TASK_STATE_UPDATED';
-  if (url.includes('/tasks') && m === 'put') return 'TASK_METRICS_UPDATED';
-  if (url.includes('/tasks') && m === 'post')
-    return 'TASK_ORCHESTRATED_SUCCESSFULLY';
-  return 'ACTION_COMPLETED';
-};
-
 api.interceptors.response.use(
   (response) => {
     if (response.config._requestKey) {
@@ -146,14 +122,15 @@ api.interceptors.response.use(
     );
     const url = response.config.url || '';
 
-    if (
-      isMutating &&
-      !url.includes('/metrics') &&
-      !url.includes('/auth/login') &&
-      !response.config.skipToast
-    ) {
-      const defaultMsg = getSuccessMessage(response.config.method, url);
-      toast.success(response.data?.message || defaultMsg);
+    const isSilentEndpoint =
+      url.includes('/metrics') ||
+      url.includes('/auth/login') ||
+      url.includes('/auth/complete-tour') ||
+      url.includes('/notifications/mark-read') ||
+      url.includes('/magic/execute');
+
+    if (isMutating && !isSilentEndpoint && !response.config.skipToast) {
+      notify.scheduleApiSuccess(response.data, response.config.method, url);
 
       setTimeout(() => {
         if (url.includes('/auth/register'))
@@ -278,7 +255,7 @@ api.interceptors.response.use(
       !originalRequest?.url?.includes('/metrics') &&
       !originalRequest?.skipToast
     ) {
-      toast.error(normalizedError.message || 'Mission protocol failure');
+      notify.scheduleApiError(normalizedError);
     }
 
     return Promise.reject(normalizedError);
