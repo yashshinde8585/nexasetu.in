@@ -33,7 +33,7 @@ import {
   AlertOctagon,
   UserPlus,
 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import notify from '../../../../services/toastService';
 
 const ROLE_COLORS = [
   '#3B82F6', // Blue (primary)
@@ -981,7 +981,7 @@ const CommandCenterTab = ({
                 </span>
               </div>
               <span
-                onClick={() => toast.success('Telemetry logs synchronized.')}
+                onClick={() => notify.success('Activity logs synced.')}
                 className="text-xs font-semibold text-primary hover:underline cursor-pointer"
               >
                 Sync

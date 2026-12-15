@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
-import toast from 'react-hot-toast';
+import notify from '../../services/toastService';
 import { Check } from 'lucide-react';
 
 const Theme = () => {
@@ -182,7 +182,7 @@ const Theme = () => {
             onClick={() => {
               setSelectedTheme(theme);
               setAccentColor(accent);
-              toast.success('Appearance changes discarded.');
+              notify.info('Appearance changes discarded.');
             }}
             className="w-full sm:w-auto h-9 px-4 rounded border border-border-subtle hover:bg-background-elevated text-xs font-medium text-text-subtle transition-all cursor-pointer"
           >
@@ -192,7 +192,7 @@ const Theme = () => {
             onClick={() => {
               setSelectedTheme('obsidian');
               setAccentColor('blue');
-              toast.success(
+              notify.info(
                 'Default configuration selected. Click save to apply.'
               );
             }}
@@ -203,7 +203,7 @@ const Theme = () => {
           <button
             onClick={() => {
               saveTheme(selectedTheme, accentColor);
-              toast.success('Appearance configuration saved successfully.');
+              notify.success('Appearance configuration saved successfully.');
               setTimeout(() => window.location.reload(), 600);
             }}
             className="w-full sm:w-auto h-9 px-5 rounded bg-primary hover:bg-primary-dark text-white text-xs font-semibold shadow-sm transition-all active:scale-95 cursor-pointer"

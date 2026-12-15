@@ -17,7 +17,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
+import notify from '../../services/toastService';
 import apiClient from '../../api/apiClient';
 import CenteredLoading from '../../components/atoms/CenteredLoading';
 import ErrorBoundary from '../../components/atoms/ErrorBoundary';
@@ -56,7 +56,7 @@ const SuperAdminDashboard = () => {
     await queryClient.invalidateQueries({ queryKey: ['system-health-superadmin'] });
     setTimeout(() => {
       setIsRefreshing(false);
-      toast.success('System telemetry synced successfully.');
+      notify.success('System status synced.');
     }, 600);
   };
 
@@ -101,7 +101,7 @@ const SuperAdminDashboard = () => {
             <span>Refresh Diagnostics</span>
           </button>
           <button
-            onClick={() => toast.success('Diagnostics bundle exported.')}
+            onClick={() => notify.success('Diagnostics bundle exported.')}
             className="flex items-center gap-2 px-3 py-2 bg-primary text-black text-[9px] font-black uppercase tracking-widest hover:brightness-110 transition-all cursor-pointer"
           >
             <Terminal size={12} />
@@ -172,7 +172,7 @@ const SuperAdminDashboard = () => {
             </div>
             <span
               className="text-[9px] font-black uppercase tracking-widest text-secondary hover:underline cursor-pointer"
-              onClick={() => toast.success('All system nodes reporting nominal operations.')}
+              onClick={() => notify.info('All system nodes are running normally.')}
             >
               View All
             </span>
@@ -276,7 +276,7 @@ const SuperAdminDashboard = () => {
 
           <div className="border-t border-white/5 pt-3 mt-4 flex items-center justify-between text-[8px] font-black uppercase text-white/30 tracking-widest">
             <span>AUDIT POLICY: ENFORCED FOR SUPER ADMIN ACTIONS</span>
-            <span className="text-primary hover:underline cursor-pointer" onClick={() => toast.success('Security audit policy valid.')}>
+            <span className="text-primary hover:underline cursor-pointer" onClick={() => notify.success('Security audit policy verified.')}>
               VERIFY KEYS
             </span>
           </div>
@@ -298,7 +298,7 @@ const SuperAdminDashboard = () => {
             </p>
           </div>
           <button
-            onClick={() => toast.success('Security perimeter check passed.')}
+            onClick={() => notify.success('Security perimeter check passed.')}
             className="w-full mt-4 py-2 bg-white/5 hover:bg-white/10 text-white text-[8px] font-black uppercase tracking-widest border border-white/5 transition-all cursor-pointer"
           >
             Run Integrity Audit
@@ -318,7 +318,7 @@ const SuperAdminDashboard = () => {
             </p>
           </div>
           <button
-            onClick={() => toast.success('Worker queues synced.')}
+            onClick={() => notify.success('Worker queues synced.')}
             className="w-full mt-4 py-2 bg-white/5 hover:bg-white/10 text-white text-[8px] font-black uppercase tracking-widest border border-white/5 transition-all cursor-pointer"
           >
             Inspect Queue Fleet
@@ -338,7 +338,7 @@ const SuperAdminDashboard = () => {
             </p>
           </div>
           <button
-            onClick={() => toast.success('Session caches pruned successfully.')}
+            onClick={() => notify.success('Session caches cleared.')}
             className="w-full mt-4 py-2 bg-white/5 hover:bg-white/10 text-white text-[8px] font-black uppercase tracking-widest border border-white/5 transition-all cursor-pointer"
           >
             Prune Stale Caches

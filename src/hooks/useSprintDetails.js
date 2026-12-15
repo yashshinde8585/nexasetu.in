@@ -3,7 +3,7 @@ import SprintService from '../api/sprintApi';
 import TaskService from '../api/taskApi';
 import socketService from '../services/socketService';
 import { useEffect } from 'react';
-import toast from 'react-hot-toast';
+import notify from '../services/toastService';
 
 export const useSprintDetails = (sprintId, projectId = null) => {
   const queryClient = useQueryClient();
@@ -93,45 +93,45 @@ export const useSprintDetails = (sprintId, projectId = null) => {
   const startSprintMutation = useMutation({
     mutationFn: () => SprintService.startSprint(sprintId),
     onSuccess: () => {
-      toast.success('Sprint started successfully');
+      notify.success('Sprint started successfully');
       invalidateAll();
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to start sprint');
+      notify.error(err, { fallback: 'Failed to start sprint' });
     },
   });
 
   const completeSprintMutation = useMutation({
     mutationFn: (rolloverData) => SprintService.completeSprint(sprintId, rolloverData),
     onSuccess: (res) => {
-      toast.success('Sprint completed successfully');
+      notify.success('Sprint completed successfully');
       invalidateAll();
       return res.data?.data;
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to complete sprint');
+      notify.error(err, { fallback: 'Failed to complete sprint' });
     },
   });
 
   const addTasksMutation = useMutation({
     mutationFn: (taskIds) => SprintService.addTasksToSprint(sprintId, taskIds),
     onSuccess: () => {
-      toast.success('Task(s) added to sprint');
+      notify.success('Task(s) added to sprint');
       invalidateAll();
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to add task to sprint');
+      notify.error(err, { fallback: 'Failed to add task to sprint' });
     },
   });
 
   const removeTaskMutation = useMutation({
     mutationFn: (taskId) => SprintService.removeTaskFromSprint(sprintId, taskId),
     onSuccess: () => {
-      toast.success('Task moved to product backlog');
+      notify.success('Task moved to product backlog');
       invalidateAll();
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to remove task from sprint');
+      notify.error(err, { fallback: 'Failed to remove task from sprint' });
     },
   });
 
@@ -156,7 +156,7 @@ export const useSprintDetails = (sprintId, projectId = null) => {
       if (ctx?.previous) {
         queryClient.setQueryData(['sprint-tasks', sprintId], ctx.previous);
       }
-      toast.error('Failed to update task status');
+      notify.error(err, { fallback: 'Failed to update task status' });
     },
     onSettled: () => {
       invalidateAll();
@@ -167,33 +167,33 @@ export const useSprintDetails = (sprintId, projectId = null) => {
     mutationFn: ({ taskId, storyPoints }) =>
       TaskService.updateTask(taskId, { storyPoints }),
     onSuccess: () => {
-      toast.success('Story points updated');
+      notify.success('Story points updated');
       invalidateAll();
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to update story points');
+      notify.error(err, { fallback: 'Failed to update story points' });
     },
   });
 
   const updateSprintMutation = useMutation({
     mutationFn: (data) => SprintService.updateSprint(sprintId, data),
     onSuccess: () => {
-      toast.success('Sprint updated successfully');
+      notify.success('Sprint updated successfully');
       invalidateAll();
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to update sprint');
+      notify.error(err, { fallback: 'Failed to update sprint' });
     },
   });
 
   const deleteSprintMutation = useMutation({
     mutationFn: () => SprintService.deleteSprint(sprintId),
     onSuccess: () => {
-      toast.success('Sprint deleted');
+      notify.success('Sprint deleted');
       invalidateAll();
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete sprint');
+      notify.error(err, { fallback: 'Failed to delete sprint' });
     },
   });
 

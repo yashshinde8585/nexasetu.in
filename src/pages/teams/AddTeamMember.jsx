@@ -18,7 +18,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import notify from '../../services/toastService';
 import ProjectService from '../../api/projectApi';
 import TeamService from '../../api/teamApi';
 import { useAuth } from '../../context/AuthContext';
@@ -269,7 +269,7 @@ const AddTeamMember = () => {
     if (validInvites.length === 0) {
       const emptyMsg = 'Please provide at least one team member invitation.';
       setError(emptyMsg);
-      toast.error(emptyMsg);
+      notify.error(emptyMsg);
       setFieldErrors({
         '0-name': 'Enter a full name.',
         '0-email': 'Enter an email address.',
@@ -316,7 +316,7 @@ const AddTeamMember = () => {
     if (duplicateEmail) {
       const msg = `Duplicate email found: "${duplicateEmail}". Each invited member must have a unique email.`;
       setError(msg);
-      toast.error(msg);
+      notify.error(msg);
       setFieldErrors(errors);
       // Focus duplicate email field
       const dupIdx = Object.keys(errors).find(
@@ -336,7 +336,7 @@ const AddTeamMember = () => {
       document.getElementById(`${field}-${rIdx}`)?.focus();
       const msg = 'Please resolve the errors highlighted below.';
       setError(msg);
-      toast.error(msg);
+      notify.error(msg);
       return;
     }
 
@@ -344,7 +344,7 @@ const AddTeamMember = () => {
     const schemaError = validateInviteForm(invites);
     if (schemaError) {
       setError(schemaError);
-      toast.error(schemaError);
+      notify.error(schemaError);
       return;
     }
 
@@ -373,22 +373,23 @@ const AddTeamMember = () => {
         const msg = `${provisioned.length} ${
           provisioned.length === 1 ? 'invitation' : 'invitations'
         } sent. ${failed.length} could not be completed.`;
-        toast(msg, { icon: '⚠️' });
+        notify.warning(msg);
       } else if (failed.length > 0 && provisioned.length === 0) {
-        toast.error('Unable to send invitations. Please review errors.');
+        notify.error('Unable to send invitations. Please review errors.');
       } else {
         const msg =
           provisioned.length > 1
             ? `${provisioned.length} invitations sent successfully.`
             : 'Invitation sent successfully.';
-        toast.success(msg);
+        notify.success(msg);
       }
     } catch (err) {
       const message =
         err.response?.data?.message ||
+        err.message ||
         "Couldn't send invitations. Please try again.";
       setError(message);
-      toast.error(message);
+      notify.error(err, { fallback: message });
       setStatus('error');
     }
   };
@@ -439,7 +440,7 @@ const AddTeamMember = () => {
   const copyToClipboard = (text, fieldId) => {
     navigator.clipboard.writeText(text);
     setCopiedField(fieldId);
-    toast.success('Invitation copied to clipboard');
+    notify.success('Invitation copied to clipboard');
     setTimeout(() => setCopiedField(null), 2500);
   };
 

@@ -1,23 +1,28 @@
-import toast from 'react-hot-toast';
+import notify from '../services/toastService';
 
 export const useToast = () => {
-  const showSuccess = (message) => {
-    toast.success(message);
-  };
+  const showSuccess = (message, options) => notify.success(message, options);
 
-  const showError = (message) => {
-    toast.error(message);
-  };
+  const showError = (errorOrMessage, options) =>
+    notify.error(errorOrMessage, options);
 
-  const showLoading = (message) => {
-    return toast.loading(message);
-  };
+  const showWarning = (message, options) => notify.warning(message, options);
 
-  const dismiss = (toastId) => {
-    toast.dismiss(toastId);
-  };
+  const showInfo = (message, options) => notify.info(message, options);
 
-  return { showSuccess, showError, showLoading, dismiss };
+  const showLoading = (message, options) => notify.loading(message, options);
+
+  const dismiss = (toastId) => notify.dismiss(toastId);
+
+  return {
+    showSuccess,
+    showError,
+    showWarning,
+    showInfo,
+    showLoading,
+    dismiss,
+    notify,
+  };
 };
 
 export default useToast;
