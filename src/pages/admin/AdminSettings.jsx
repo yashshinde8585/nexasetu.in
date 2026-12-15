@@ -8,7 +8,7 @@ import {
   RefreshCcw,
 } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
+import notify from '../../services/toastService';
 
 import { useAdminDashboard } from '../../hooks/useAdminDashboard';
 import GithubService from '../../api/githubApi';
@@ -57,10 +57,10 @@ const AdminSettings = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
       setConnectingIntegration(null);
-      toast.success('GitHub connected successfully');
+      notify.success('GitHub connected successfully');
     },
     onError: (err) => {
-      toast.error(err?.message || 'Failed to connect GitHub');
+      notify.error(err, { fallback: 'Failed to connect GitHub' });
     },
   });
 
@@ -68,7 +68,7 @@ const AdminSettings = () => {
     if (tool.name === 'GitHub') {
       setConnectingIntegration(tool);
     } else {
-      toast.error(`${tool.name} integration is currently in pilot phase.`);
+      notify.info(`${tool.name} integration is currently in pilot phase.`);
     }
   };
 
@@ -212,11 +212,11 @@ const AdminSettings = () => {
             { ...settings, [activeSetting.key]: newVal },
             {
               onSuccess: () => {
-                toast.success('Workspace setting updated');
+                notify.success('Workspace setting updated');
                 setActiveSetting(null);
               },
               onError: (err) => {
-                toast.error(err?.message || 'Failed to update setting');
+                notify.error(err, { fallback: 'Failed to update setting' });
               },
             }
           );
@@ -237,11 +237,11 @@ const AdminSettings = () => {
             },
             {
               onSuccess: () => {
-                toast.success('Role permissions updated');
+                notify.success('Role permissions updated');
                 setEditingRole(null);
               },
               onError: (err) => {
-                toast.error(err?.message || 'Failed to update permissions');
+                notify.error(err, { fallback: 'Failed to update permissions' });
               },
             }
           );
@@ -256,11 +256,11 @@ const AdminSettings = () => {
         onCreate={(roleData) => {
           createRoleMutation.mutate(roleData, {
             onSuccess: () => {
-              toast.success('New role created successfully');
+              notify.success('New role created successfully');
               setIsCreateRoleModalOpen(false);
             },
             onError: (err) => {
-              toast.error(err?.message || 'Failed to create role');
+              notify.error(err, { fallback: 'Failed to create role' });
             },
           });
         }}

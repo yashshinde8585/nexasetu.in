@@ -1,14 +1,26 @@
+import { resolveNotificationMessage } from '../services/toastService';
+
 // Normalizes error responses from API calls to a consistent format.
 export const normalizeError = (error) => {
-  const genericMessage = 'Something went wrong. Please try again later.';
+  const genericMessage = 'Something went wrong. Please try again.';
 
   if (!error.response) {
     // Network errors, server down, etc.
+    const isNetwork =
+      error.message === 'Network Error' || error.code === 'ERR_NETWORK';
+    const isTimeout =
+      error.code === 'ECONNABORTED' ||
+      error.message?.toLowerCase().includes('timeout');
+
+    const friendlyMessage = isNetwork
+      ? 'Unable to reach the server. Please check your connection.'
+      : isTimeout
+        ? 'The request timed out. Please try again.'
+        : resolveNotificationMessage(error, { fallback: genericMessage });
+
     return {
-      message:
-        error.message === 'Network Error'
-          ? 'Server is unreachable. Please check your connection.'
-          : error.message || genericMessage,
+      message: friendlyMessage,
+      code: isNetwork ? 'NETWORK_ERROR' : isTimeout ? 'TIMEOUT' : error.code || null,
       status: 0,
       data: null,
       isDisconnected: true,
@@ -26,11 +38,12 @@ export const normalizeError = (error) => {
   if (status >= 500) uiState = 'server-error';
 
   return {
-    message: data.message || data.error || genericMessage,
-    status: status,
-    data: data,
+    message: resolveNotificationMessage(error, { fallback: genericMessage }),
+    code: data?.code || null,
+    status,
+    data,
     isDisconnected: false,
-    validationErrors: data.errors || null,
-    uiState: uiState,
+    validationErrors: data?.errors || null,
+    uiState,
   };
 };
