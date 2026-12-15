@@ -13,7 +13,7 @@ import {
   Columns3,
   TrendingDown,
 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import notify from '../../services/toastService';
 import { useDashboard } from '../../hooks/useDashboard';
 import { useSprintDetails } from '../../hooks/useSprintDetails';
 import { useAuth } from '../../context/AuthContext';
@@ -400,16 +400,16 @@ const ProjectInfo = () => {
   const submitSprint = (e) => {
     e.preventDefault();
     if (!sprintData.name?.trim() || !sprintData.project) {
-      toast.error('Sprint name and associated project are required');
+      notify.error('Sprint name and associated project are required');
       return;
     }
     if (new Date(sprintData.endDate) < new Date(sprintData.startDate)) {
-      toast.error('End date must be on or after the start date.');
+      notify.error('End date must be on or after the start date.');
       return;
     }
     createSprint(sprintData, {
       onSuccess: (res) => {
-        toast.success('Sprint created successfully');
+        notify.success('Sprint created successfully');
         const newId = res.data?.sprint?._id || res.data?.sprint?.id;
         if (newId) {
           handleSprintChange(newId);
@@ -426,7 +426,7 @@ const ProjectInfo = () => {
         });
       },
       onError: (err) => {
-        toast.error(err?.message || 'Failed to create sprint');
+        notify.error(err, { fallback: 'Failed to create sprint' });
       },
     });
   };
@@ -451,14 +451,14 @@ const ProjectInfo = () => {
           setSelectedSprintId(null);
         }
       } catch (err) {
-        toast.error(err?.message || 'Failed to delete sprint');
+        notify.error(err, { fallback: 'Failed to delete sprint' });
       }
     }
   };
 
   const finalizeSelection = async () => {
     if (!canCreate) {
-      toast.error("You don't have permission to complete this sprint.");
+      notify.error("You don't have permission to complete this sprint.");
       return;
     }
     if (!selectedSprintId) return;
@@ -466,9 +466,9 @@ const ProjectInfo = () => {
     try {
       const summary = await getFinalSummary(selectedSprintId);
       setFinalSummary(summary);
-      toast.success('Sprint finalized successfully');
+      notify.success('Sprint finalized successfully');
     } catch (err) {
-      toast.error(err?.message || 'Failed to finalize sprint');
+      notify.error(err, { fallback: 'Failed to finalize sprint' });
     } finally {
       setFinalizing(false);
     }
@@ -518,19 +518,19 @@ const ProjectInfo = () => {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast.success('Sprint report exported');
+      notify.success('Sprint report exported');
     } catch (err) {
       console.error('Failed to download sprint report:', err);
-      toast.error('Failed to export sprint report');
+      notify.error(err, { fallback: 'Failed to export sprint report' });
     }
   };
 
   const handleLinkProjectWithFeedback = async (projectId) => {
     try {
       await handleLinkProject(projectId);
-      toast.success('Project assigned to the selected sprint');
+      notify.success('Project assigned to the selected sprint');
     } catch (err) {
-      toast.error(err?.message || 'Failed to assign project to sprint');
+      notify.error(err, { fallback: 'Failed to assign project to sprint' });
     }
   };
 
@@ -540,11 +540,11 @@ const ProjectInfo = () => {
         { title, project, sprint: sprint || selectedSprintId, storyPoints },
         {
           onSuccess: (res) => {
-            toast.success('Task created successfully');
+            notify.success('Task created successfully');
             resolve(res);
           },
           onError: (err) => {
-            toast.error(err?.message || 'Failed to create task');
+            notify.error(err, { fallback: 'Failed to create task' });
             reject(err);
           },
         }

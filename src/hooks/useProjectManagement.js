@@ -8,7 +8,7 @@ import AiService from '../api/aiApi';
 import GithubService from '../api/githubApi';
 import { TASK_STATUS, USER_ROLES } from '../constants';
 import MetricsService from '../api/metricsApi';
-import toast from 'react-hot-toast';
+import notify from '../services/toastService';
 
 import { useAuth } from '../context/AuthContext';
 
@@ -184,14 +184,14 @@ export const useProjectManagement = (id) => {
           context.previousTasks
         );
       }
-      toast.error(
-        err?.response?.data?.message || 'Could not create task. Please try again.'
-      );
+      notify.error(err, {
+        fallback: 'Could not create task. Please try again.',
+      });
     },
     onSuccess: (res) => {
       const createdTask = res.data?.task || res.task;
       MetricsService.trackTaskCreated(createdTask?._id, createdTask?.title);
-      toast.success(
+      notify.success(
         createdTask?.title
           ? `Created task: ${createdTask.title}`
           : 'Task created successfully.'
@@ -251,9 +251,9 @@ export const useProjectManagement = (id) => {
           context.previousTasks
         );
       }
-      toast.error(
-        err?.response?.data?.message || 'Failed to update task status. Restoring previous state.'
-      );
+      notify.error(err, {
+        fallback: 'Failed to update task status. Restoring previous state.',
+      });
     },
     onSuccess: (_, variables) => {
       const statusLabels = {
@@ -263,7 +263,7 @@ export const useProjectManagement = (id) => {
         [TASK_STATUS.DONE]: 'Done',
       };
       const label = statusLabels[variables.status] || variables.status;
-      toast.success(`Task moved to ${label}.`);
+      notify.success(`Task moved to ${label}.`);
     },
     onSettled: () => {
       queryClient.invalidateQueries({
@@ -280,17 +280,17 @@ export const useProjectManagement = (id) => {
   const aiExtractMutation = useMutation({
     mutationFn: (text) => AiService.extractTaskFromText(text),
     onError: (err) => {
-      toast.error(
-        err?.response?.data?.message || 'Failed to generate task details. Please verify your prompt and try again.'
-      );
+      notify.error(err, {
+        fallback: 'Failed to generate task details. Please verify your prompt and try again.',
+      });
     },
     onSuccess: (res) => {
       const suggestion = res.data?.suggestion;
       if (!suggestion) {
-        toast.error('No task details could be extracted from the provided text.');
+        notify.error('No task details could be extracted from the provided text.');
         return;
       }
-      toast.success('Task details generated. Review and adjust below.');
+      notify.success('Task details generated. Review and adjust below.');
 
       if (projectQuery.data?.sprint) {
         suggestion.sprint =
@@ -317,14 +317,14 @@ export const useProjectManagement = (id) => {
   const githubConnectMutation = useMutation({
     mutationFn: (token) => GithubService.connectGithub(token),
     onError: (err) => {
-      toast.error(
-        err?.response?.data?.message || 'Failed to connect GitHub account. Check token permissions.'
-      );
+      notify.error(err, {
+        fallback: 'Failed to connect GitHub account. Check token permissions.',
+      });
     },
     onSuccess: () => {
       setGithubConnected(true);
       setGithubToken('');
-      toast.success('GitHub account connected successfully.');
+      notify.success('GitHub account connected successfully.');
       queryClient.invalidateQueries(['github-repos']);
     },
   });
@@ -337,12 +337,12 @@ export const useProjectManagement = (id) => {
         fullName: repo.fullName,
       }),
     onError: (err) => {
-      toast.error(
-        err?.response?.data?.message || 'Failed to link repository to project.'
-      );
+      notify.error(err, {
+        fallback: 'Failed to link repository to project.',
+      });
     },
     onSuccess: () => {
-      toast.success('Repository linked to project.');
+      notify.success('Repository linked to project.');
       queryClient.invalidateQueries(['project', id]);
     },
   });
@@ -350,19 +350,17 @@ export const useProjectManagement = (id) => {
   const githubActivityMutation = useMutation({
     mutationFn: () => GithubService.getActivitySuggestions(id),
     onError: (err) => {
-      toast.error(
-        err?.response?.data?.message || 'Could not fetch GitHub activity.'
-      );
+      notify.error(err, {
+        fallback: 'Could not fetch GitHub activity.',
+      });
     },
     onSuccess: (res) => {
       const suggestions = res.data?.suggestions || [];
       setGithubSuggestions(suggestions);
       if (suggestions.length === 0) {
-        toast('No new GitHub commits or PRs found since last sync.', {
-          icon: 'ℹ️',
-        });
+        notify.info('No new GitHub commits or PRs found since last sync.');
       } else {
-        toast.success(`Found ${suggestions.length} task updates from GitHub.`);
+        notify.success(`Found ${suggestions.length} task updates from GitHub.`);
       }
     },
   });
@@ -370,12 +368,12 @@ export const useProjectManagement = (id) => {
   const githubApproveMutation = useMutation({
     mutationFn: (tasks) => GithubService.approveTasks(id, tasks),
     onError: (err) => {
-      toast.error(
-        err?.response?.data?.message || 'Failed to approve GitHub task updates.'
-      );
+      notify.error(err, {
+        fallback: 'Failed to approve GitHub task updates.',
+      });
     },
     onSuccess: (_, approvedTasks) => {
-      toast.success(
+      notify.success(
         `Approved ${approvedTasks?.length || 1} task update${approvedTasks?.length === 1 ? '' : 's'}.`
       );
       setGithubSuggestions((prev) =>
@@ -393,12 +391,12 @@ export const useProjectManagement = (id) => {
   const updateProjectMutation = useMutation({
     mutationFn: (data) => ProjectService.updateProject(id, data),
     onError: (err) => {
-      toast.error(
-        err?.response?.data?.message || 'Failed to update project settings.'
-      );
+      notify.error(err, {
+        fallback: 'Failed to update project settings.',
+      });
     },
     onSuccess: () => {
-      toast.success('Project updated successfully.');
+      notify.success('Project updated successfully.');
       queryClient.invalidateQueries(['project', id]);
       queryClient.invalidateQueries(['sprint-stats']);
       queryClient.invalidateQueries(['dashboard-stats']);

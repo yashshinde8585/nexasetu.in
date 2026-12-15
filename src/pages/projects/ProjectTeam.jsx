@@ -15,7 +15,7 @@ import {
   AlertTriangle,
   Layers,
 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import notify from '../../services/toastService';
 
 // Context & Services
 import { useAuth } from '../../context/AuthContext';
@@ -206,10 +206,10 @@ const ProjectTeam = () => {
     try {
       setActionLoading((prev) => ({ ...prev, updating: memberId }));
       await TeamService.updateMemberProject(memberId, targetProjectId);
-      toast.success('Member project reassigned successfully.');
+      notify.success('Member project reassigned successfully.');
       fetchData();
     } catch (err) {
-      toast.error('Failed to update project assignment.');
+      notify.error(err, { fallback: 'Failed to update project assignment.' });
     } finally {
       setActionLoading((prev) => ({ ...prev, updating: null }));
       setMenuAnchor(null);
@@ -224,12 +224,12 @@ const ProjectTeam = () => {
     try {
       setActionLoading((prev) => ({ ...prev, updating: memberId }));
       await AdminService.deactivateUser(memberId, targetStatus);
-      toast.success(
+      notify.success(
         `User membership ${targetStatus === 'Active' ? 'reactivated' : 'deactivated'} successfully.`
       );
       fetchData();
     } catch (err) {
-      toast.error('Failed to toggle user active status.');
+      notify.error(err, { fallback: 'Failed to update member status.' });
     } finally {
       setActionLoading((prev) => ({ ...prev, updating: null }));
       setModalConfig((prev) => ({ ...prev, isOpen: false }));
@@ -306,11 +306,12 @@ const ProjectTeam = () => {
    */
   const handleExportCSV = async () => {
     if (!canPerformAnyAction) {
-      toast.error('You do not have permission to export project team data.');
+      notify.error('You do not have permission to export project team data.');
       return;
     }
+    let toastId;
     try {
-      const toastId = toast.loading('Preparing CSV export...');
+      toastId = notify.loading('Preparing CSV export...');
       const res = await TeamService.getMembers({
         limit: 10000,
         search: debouncedSearch,
@@ -319,7 +320,7 @@ const ProjectTeam = () => {
       const exportItems = res?.items || res?.members || [];
 
       if (!exportItems.length) {
-        toast.error('No data to export', { id: toastId });
+        notify.error('No data to export', { id: toastId });
         return;
       }
 
@@ -380,9 +381,9 @@ const ProjectTeam = () => {
       if (typeof window !== 'undefined' && window.URL?.revokeObjectURL && downloadUrl.startsWith('blob:')) {
         window.URL.revokeObjectURL(downloadUrl);
       }
-      toast.success('Project team CSV exported.', { id: toastId });
+      notify.success('Project team CSV exported.', { id: toastId });
     } catch (error) {
-      toast.error('Failed to export CSV');
+      notify.error(error, { id: toastId, fallback: 'Failed to export CSV' });
     }
   };
 

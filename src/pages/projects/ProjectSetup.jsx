@@ -11,7 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import notify from '../../services/toastService';
 import { ROUTES } from '../../constants';
 import { useDashboard } from '../../hooks/useDashboard';
 import { useAdminDashboard } from '../../hooks/useAdminDashboard';
@@ -170,7 +170,7 @@ const ProjectSetup = () => {
         'Please correct form errors before continuing.';
       setSubmitError(errorMessage);
       setFieldErrors(validationErrors);
-      toast.error(errorMessage);
+      notify.error(errorMessage);
       return;
     }
 
@@ -198,7 +198,7 @@ const ProjectSetup = () => {
         MetricsService.trackProjectCreated(projectId, sanitizedProject.name);
       }
 
-      toast.success(
+      notify.success(
         isDraft ? 'Project saved as draft' : 'Project created successfully'
       );
       navigate(ROUTES.SPRINTS);
@@ -209,7 +209,7 @@ const ProjectSetup = () => {
         error?.message ||
         "Couldn't create the project. Please try again.";
       setSubmitError(message);
-      toast.error(message);
+      notify.error(error, { fallback: message });
     } finally {
       setIsSubmitting(false);
       setSubmitMode(null);

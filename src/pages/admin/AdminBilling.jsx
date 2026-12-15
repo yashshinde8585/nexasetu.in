@@ -3,7 +3,7 @@ import { useBilling } from '../../hooks/useBilling';
 import { useAuth } from '../../context/AuthContext';
 import { getMembers } from '../../api/teamApi';
 import { useQuery } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
+import notify from '../../services/toastService';
 import {
   Check,
   ArrowRight,
@@ -181,7 +181,9 @@ const AdminBilling = () => {
       console.error('Upgrade failed:', err);
       clearInterval(timer);
       setIsProvisioning(false);
-      toast.error('Failed to activate plan. Please try again.');
+      notify.error(err, {
+        fallback: 'Failed to activate plan. Please try again.',
+      });
     }
   };
 
@@ -545,18 +547,8 @@ const AdminBilling = () => {
             </div>
             <button
               onClick={() => {
-                toast(
-                  'Direct provisioning is active for this workspace. No card updates required.',
-                  {
-                    icon: 'ℹ️',
-                    style: {
-                      borderRadius: '10px',
-                      background: 'var(--color-background-elevated)',
-                      color: 'var(--color-text)',
-                      border: '1px solid var(--color-border-subtle)',
-                      fontSize: '13px',
-                    },
-                  }
+                notify.info(
+                  'Direct provisioning is active for this workspace. No card updates required.'
                 );
               }}
               className="px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 rounded-md transition-colors cursor-pointer shrink-0"
