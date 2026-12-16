@@ -14,7 +14,6 @@ import {
   Trash2,
   Target,
   BarChart3,
-  Sparkles,
   TrendingUp,
   Layers,
   Search,
@@ -60,7 +59,6 @@ const getSprintStatusBadge = (status) => {
  * 2. Prominent Sprint Goal (with helpful empty state during planning)
  * 3. Essential progress metrics (Task Breakdown and Velocity/Estimation)
  * 4. Scalable Team workload & blockers
- * 5. Contextual Sprint Insights
  */
 const SprintDetailsCard = ({
   sprint,
@@ -79,8 +77,6 @@ const SprintDetailsCard = ({
   onEditSprint,
   onDeleteSprint,
   onNavigateTab,
-  aiHealth,
-  aiHealthLoading,
 }) => {
   if (!sprint) return null;
 
@@ -293,145 +289,6 @@ const SprintDetailsCard = ({
     const start = (currentBlockerPage - 1) * BLOCKER_PAGE_SIZE;
     return blockedTasksList.slice(start, start + BLOCKER_PAGE_SIZE);
   }, [blockedTasksList, currentBlockerPage]);
-
-  // Lifecycle-aware status badge & recommendations
-  const aiLifecycleStatus = useMemo(() => {
-    if (isPlanned) return 'Planning readiness';
-    if (isCompleted) return 'Completed';
-    if (aiHealth?.status) return aiHealth.status;
-    if (blockerCount > 0 || (metrics?.unestimatedCount || 0) > 3)
-      return 'Needs attention';
-    return 'On track';
-  }, [isPlanned, isCompleted, aiHealth, blockerCount, metrics?.unestimatedCount]);
-
-  const aiLifecycleSummary = useMemo(() => {
-    // Preserve real AI summary if provided
-    if (aiHealth?.summary) {
-      return aiHealth.summary;
-    }
-
-    if (isPlanned) {
-      if (totalTasks === 0) {
-        return 'Sprint is in planning with no tasks committed yet. Pull items from the project backlog and allocate estimates before starting.';
-      }
-      return `Sprint is in planning with ${totalTasks} ${
-        totalTasks === 1 ? 'task' : 'tasks'
-      } allocated. Review the sprint goal, task estimates, and team capacity before activating execution.`;
-    }
-
-    if (isCompleted) {
-      return `Sprint iteration completed. ${completedTasks} of ${totalTasks} tasks delivered (${completionPercentage}%). Final metrics and burndown trajectory are preserved for retrospective review.`;
-    }
-
-    // Active sprint fallbacks
-    if (totalTasks === 0) {
-      return 'This sprint has no committed items. Pull work from the project backlog and allocate Fibonacci estimates.';
-    }
-    if (completedTasks === totalTasks) {
-      return 'All committed deliverables for this sprint are verified and completed.';
-    }
-    if (blockerCount > 0) {
-      return `${totalTasks} ${
-        totalTasks === 1 ? 'task' : 'tasks'
-      } assigned to this sprint across ${workloadCount} team member${
-        workloadCount === 1 ? '' : 's'
-      }. ${blockerCount} blocked item${
-        blockerCount === 1 ? '' : 's'
-      } require lead intervention.`;
-    }
-    if (completedTasks > 0) {
-      return `${totalTasks} ${
-        totalTasks === 1 ? 'task' : 'tasks'
-      } in scope (${completedTasks} completed) across ${workloadCount} team member${
-        workloadCount === 1 ? '' : 's'
-      }.`;
-    }
-    return `${totalTasks} ${
-      totalTasks === 1 ? 'task' : 'tasks'
-    } assigned to this sprint across ${workloadCount} team member${
-      workloadCount === 1 ? '' : 's'
-    }. Tracking initial delivery cadence.`;
-  }, [
-    aiHealth,
-    isPlanned,
-    isCompleted,
-    totalTasks,
-    completedTasks,
-    completionPercentage,
-    blockerCount,
-    workloadCount,
-  ]);
-
-  const aiRecommendations = useMemo(() => {
-    if (aiHealth?.recommendations && aiHealth.recommendations.length > 0) {
-      return aiHealth.recommendations;
-    }
-    const recs = [];
-
-    if (isPlanned) {
-      if (!sprint.goal) {
-        recs.push(
-          'Define an explicit sprint goal to establish team alignment on the primary iteration objective.'
-        );
-      }
-      if ((metrics?.unestimatedCount || 0) > 0) {
-        recs.push(
-          `${metrics.unestimatedCount} task(s) lack story point estimates. Estimate them in the Backlog to calibrate burndown tracking.`
-        );
-      }
-      if ((metrics?.unassignedCount || 0) > 0) {
-        recs.push(
-          `${metrics.unassignedCount} task(s) do not have an assignee. Assign them to team members before sprint kickoff.`
-        );
-      }
-      if (recs.length === 0) {
-        recs.push(
-          'Planning checklist complete: sprint goal set, estimates assigned, and capacity verified.'
-        );
-      }
-      return recs;
-    }
-
-    if (isCompleted) {
-      recs.push(
-        'Sprint cycle closed. Review retrospective summary and export final delivery CSV report.'
-      );
-      return recs;
-    }
-
-    // Active sprint
-    if (!sprint.goal) {
-      recs.push(
-        'Define an explicit sprint goal to maintain delivery focus and squad alignment.'
-      );
-    }
-    if ((metrics?.unestimatedCount || 0) > 0) {
-      recs.push(
-        `${metrics.unestimatedCount} task(s) lack story point estimates. Estimate them in the Backlog to calibrate burndown tracking.`
-      );
-    }
-    if (metrics?.workload) {
-      const overloaded = metrics.workload.filter((m) => m.count >= 6);
-      if (overloaded.length > 0) {
-        recs.push(
-          `Workload bottleneck: ${overloaded
-            .map((m) => m.name)
-            .join(', ')} has ${overloaded[0].count} active tasks.`
-        );
-      }
-    }
-    if (blockerCount > 0) {
-      recs.push(
-        `${blockerCount} task(s) currently flagged with dependencies or blockers requiring lead unblocking.`
-      );
-    }
-    if (recs.length === 0) {
-      recs.push(
-        'Maintain current cadence. No delivery bottlenecks or blocked paths detected.'
-      );
-    }
-    return recs;
-  }, [aiHealth, isPlanned, isCompleted, sprint.goal, metrics, blockerCount]);
 
   // Metric presentation helpers (distinguish measured 0 vs N/A vs Not estimated)
   const storyPointsDisplay = useMemo(() => {
@@ -1260,48 +1117,6 @@ const SprintDetailsCard = ({
           </div>
         </div>
       </div>
-
-      {/* ============================================================ */}
-      {/* 5. CONTEXTUAL, LIFECYCLE-AWARE SPRINT INSIGHTS               */}
-      {/* ============================================================ */}
-      <div className="bg-background-elevated/30 border border-border-subtle rounded-md p-3 sm:p-3.5 space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles size={14} className="text-primary shrink-0" />
-            <span className="text-xs font-bold text-text">
-              Sprint insights
-              <span className="sr-only"> AI Sprint Health</span>
-            </span>
-          </div>
-          <span
-            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
-              aiLifecycleStatus === 'Planning readiness'
-                ? 'bg-secondary/10 text-secondary border-secondary/20'
-                : aiLifecycleStatus === 'Needs attention'
-                  ? 'bg-status-warning/10 text-status-warning border-status-warning/20'
-                  : 'bg-status-success/10 text-status-success border-status-success/20'
-            }`}
-          >
-            {aiLifecycleStatus}
-          </span>
-        </div>
-
-        <p className="text-xs text-text leading-relaxed">
-          {aiLifecycleSummary}
-        </p>
-
-        {/* Actionable recommendations based on real data */}
-        {aiRecommendations.length > 0 && (
-          <div className="pt-2 border-t border-border-subtle/50 space-y-1.5">
-            {aiRecommendations.map((rec, i) => (
-              <div key={i} className="flex items-start gap-2 text-xs text-text-subtle">
-                <span className="text-primary font-bold leading-none mt-0.5">•</span>
-                <span>{rec}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   );
 };
@@ -1360,13 +1175,6 @@ SprintDetailsCard.propTypes = {
   onEditSprint: PropTypes.func,
   onDeleteSprint: PropTypes.func,
   onNavigateTab: PropTypes.func,
-  aiHealth: PropTypes.shape({
-    status: PropTypes.string,
-    summary: PropTypes.string,
-    recommendations: PropTypes.arrayOf(PropTypes.string),
-    score: PropTypes.number,
-  }),
-  aiHealthLoading: PropTypes.bool,
 };
 
 export default SprintDetailsCard;

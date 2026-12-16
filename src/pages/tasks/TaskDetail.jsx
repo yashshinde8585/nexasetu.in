@@ -3,6 +3,11 @@ import { useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import notify from '../../services/toastService';
 import TaskService from '../../api/taskApi';
+import TeamService from '../../api/teamApi';
+import { useAuth } from '../../context/AuthContext';
+import { usePermission } from '../../hooks/usePermission';
+import { PERMISSIONS } from '../../hooks/usePermissions';
+import TaskAssigneeSelect from '../../components/tasks/TaskAssigneeSelect';
 import {
   Calendar,
   User,
@@ -35,6 +40,10 @@ import { TASK_STATUS, USER_ROLES } from '../../constants';
 const TaskDetailPage = () => {
   const { taskId } = useParams();
   const queryClient = useQueryClient();
+  const { user: currentUser } = useAuth();
+  const { hasPermission: canAssignTasks } = usePermission(
+    PERMISSIONS.ASSIGN_TASKS
+  );
   const [isEpiExpanded, setIsEpiExpanded] = React.useState(false);
   const [isBlockModalOpen, setIsBlockModalOpen] = React.useState(false);
   const [blockReason, setBlockReason] = React.useState('');
@@ -49,6 +58,52 @@ const TaskDetailPage = () => {
     queryFn: () =>
       TaskService.getTaskById(taskId).then((res) => res.data?.task),
   });
+
+  const taskProjectId =
+    taskData?.project?._id || taskData?.project?.id || taskData?.project || null;
+
+  const { data: teamMembers = [], isLoading: isLoadingMembers } = useQuery({
+    queryKey: ['assignable-members', taskProjectId || 'workspace'],
+    queryFn: async () => {
+      const res = await TeamService.getMembers({ limit: 100 });
+      return res?.members || res?.data?.members || [];
+    },
+    enabled: Boolean(taskData) && canAssignTasks,
+  });
+
+  const assignableMembers = React.useMemo(() => {
+    const memberMap = new Map();
+    const projectMembers = Array.isArray(taskData?.project?.members)
+      ? taskData.project.members
+      : [];
+
+    [...projectMembers, ...teamMembers].forEach((m) => {
+      if (!m) return;
+      const memberId = m._id || m.id;
+      if (!memberId) return;
+      if (
+        m.status === 'Deactivated' ||
+        m.status === 'Invited' ||
+        m.type === 'invitation'
+      ) {
+        return;
+      }
+      if (!memberMap.has(String(memberId))) {
+        memberMap.set(String(memberId), { ...m, _id: memberId });
+      }
+    });
+
+    if (currentUser && (currentUser._id || currentUser.id)) {
+      const uid = String(currentUser._id || currentUser.id);
+      if (!memberMap.has(uid) && currentUser.status !== 'Deactivated') {
+        memberMap.set(uid, { ...currentUser, _id: uid });
+      }
+    }
+
+    return Array.from(memberMap.values()).sort((a, b) =>
+      (a.name || '').localeCompare(b.name || '')
+    );
+  }, [taskData?.project?.members, teamMembers, currentUser]);
 
   const [confirmModal, setConfirmModal] = React.useState({
     isOpen: false,
@@ -146,6 +201,42 @@ const TaskDetailPage = () => {
     },
     onError: (err) => {
       notify.error(err, { fallback: 'Failed to update task' });
+    },
+  });
+
+  const assignMutation = useMutation({
+    mutationFn: ({ member }) => {
+      const version =
+        taskData?.__v !== undefined ? taskData.__v : taskData?.version;
+      const memberId = member ? member._id || member.id : null;
+      return TaskService.updateTask(taskId, {
+        assignedUser: memberId,
+        ...(version !== undefined ? { version } : {}),
+      });
+    },
+    onSuccess: (res, variables) => {
+      const updatedTask = res?.data?.task;
+      if (updatedTask) {
+        queryClient.setQueryData(['task', taskId], (prev) =>
+          prev ? { ...prev, ...updatedTask } : updatedTask
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ['task', taskId] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['sprint-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['my-tasks'] });
+
+      if (variables.member?.name) {
+        notify.success(`Task assigned to ${variables.member.name}`);
+      } else {
+        notify.success('Task unassigned');
+      }
+    },
+    onError: (err) => {
+      if (err?.status === 409) {
+        queryClient.invalidateQueries({ queryKey: ['task', taskId] });
+      }
+      notify.error(err, { fallback: 'Failed to assign member' });
     },
   });
 
@@ -355,22 +446,15 @@ const TaskDetailPage = () => {
         {/* Essential Task Metadata Strip (Near Top) */}
         <section className="bg-card border border-border-subtle p-3 sm:p-4 rounded-xl grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 shadow-sm">
           {/* Assignee */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
-              {taskData?.assignedUser?.name?.[0] || '?'}
-            </div>
-            <div className="min-w-0 flex-1">
-              <span className="block text-xs font-medium text-text-subtle">
-                Assignee
-              </span>
-              <p
-                className="text-xs font-semibold text-text truncate"
-                title={taskData?.assignedUser?.name || 'Unassigned'}
-              >
-                {taskData?.assignedUser?.name || 'Unassigned'}
-              </p>
-            </div>
-          </div>
+          <TaskAssigneeSelect
+            assignedUser={taskData?.assignedUser}
+            members={assignableMembers}
+            currentUser={currentUser}
+            canAssign={canAssignTasks}
+            isLoadingMembers={isLoadingMembers}
+            isUpdating={assignMutation.isPending}
+            onSelect={(member) => assignMutation.mutate({ member })}
+          />
 
           {/* Sprint */}
           <div className="flex items-center gap-2.5 min-w-0 border-l border-border-subtle pl-2.5 sm:pl-4">

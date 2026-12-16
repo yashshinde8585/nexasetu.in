@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
   CheckCircle2,
   Search,
@@ -9,18 +9,45 @@ import {
   X,
   AlertCircle,
   RefreshCw,
-  FolderKanban,
+  Layers,
   Clock,
+  Plus,
+  Sparkles,
 } from 'lucide-react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { TASK_STATUS } from '../../constants';
+import { useAuth } from '../../context/AuthContext';
 import useTasks from '../../hooks/useTasks';
+import ProjectService from '../../api/projectApi';
+import SprintService from '../../api/sprintApi';
+import AiService from '../../api/aiApi';
+import notify from '../../services/toastService';
 import TaskCard from '../../components/organisms/TaskCard';
+import TaskForm from '../../components/project/TaskForm';
+import AIExtractionPanel from '../../components/project/AIExtractionPanel';
 import CenteredLoading from '../../components/atoms/CenteredLoading';
 
 const CARDS_PER_PAGE = 16;
 
+const createEmptyTask = (projectId = '', assignedUser = '') => ({
+  title: '',
+  description: '',
+  status: TASK_STATUS.TODO,
+  project: projectId,
+  sprint: '',
+  assignedUser,
+  priority: 'medium',
+  type: 'task',
+  estimatedDuration: 30,
+  durationUnit: 'minutes',
+  dueDate: '',
+  startDate: '',
+  attachments: [],
+});
+
 const MyTasks = () => {
+  const { user, authReady } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -30,11 +57,14 @@ const MyTasks = () => {
   const queryScope = queryUserId
     ? 'workspace'
     : searchParams.get('scope') || 'personal';
-  const queryView = searchParams.get('view') || 'grid';
+  const queryView =
+    searchParams.get('view') ||
+    (queryScope === 'workspace' ? 'list' : 'grid');
 
   const [viewMode, setViewMode] = useState(
     queryView === 'list' ? 'list' : 'grid'
   );
+  const lastSyncedQueryRef = useRef(null);
 
   const {
     tasks,
@@ -47,8 +77,151 @@ const MyTasks = () => {
     search,
     setSearch,
     handleStatusChange,
+    createTask,
+    isCreatingTask,
     refreshTasks,
   } = useTasks(queryScope, queryFilter, queryUserId);
+
+  const [showTaskForm, setShowTaskForm] = useState(false);
+  const [showAiInput, setShowAiInput] = useState(false);
+  const [aiInput, setAiInput] = useState('');
+  const [aiSuggestion, setAiSuggestion] = useState(null);
+  const [selectedProjectId, setSelectedProjectId] = useState('');
+  const [newTask, setNewTask] = useState(() => createEmptyTask());
+
+  const isCreationPanelOpen = showTaskForm || showAiInput;
+
+  const projectsQuery = useQuery({
+    queryKey: ['projects', user?._id],
+    queryFn: () =>
+      ProjectService.getProjects().then((res) => res.data?.projects || []),
+    enabled: authReady && !!user && isCreationPanelOpen,
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const sprintsQuery = useQuery({
+    queryKey: ['sprints', user?.workspaceId],
+    queryFn: () =>
+      SprintService.getSprints().then((res) => res.data?.sprints || []),
+    enabled: authReady && !!user?.workspaceId && isCreationPanelOpen,
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const projects = useMemo(
+    () => projectsQuery.data || [],
+    [projectsQuery.data]
+  );
+  const allSprints = useMemo(
+    () => sprintsQuery.data || [],
+    [sprintsQuery.data]
+  );
+
+  useEffect(() => {
+    if (!selectedProjectId && projects.length > 0) {
+      const defaultProjectId = projects[0]._id;
+      setSelectedProjectId(defaultProjectId);
+      setNewTask((prev) =>
+        prev.project ? prev : { ...prev, project: defaultProjectId }
+      );
+    }
+  }, [projects, selectedProjectId]);
+
+  const activeFormProjectId = showAiInput
+    ? aiSuggestion?.project || selectedProjectId
+    : newTask.project || selectedProjectId;
+
+  const selectedProject = useMemo(
+    () => projects.find((p) => p._id === activeFormProjectId) || null,
+    [projects, activeFormProjectId]
+  );
+
+  const filteredSprints = useMemo(() => {
+    if (!activeFormProjectId) return allSprints;
+    return allSprints.filter((s) => {
+      const pid = s.project?._id || s.project;
+      return !pid || pid === activeFormProjectId;
+    });
+  }, [allSprints, activeFormProjectId]);
+
+  const aiExtractMutation = useMutation({
+    mutationFn: (text) => AiService.extractTaskFromText(text),
+    onError: (err) => {
+      notify.error(err, {
+        fallback:
+          'Failed to generate task details. Please verify your prompt and try again.',
+      });
+    },
+    onSuccess: (res) => {
+      const suggestion = res.data?.suggestion;
+      if (!suggestion) {
+        notify.error('No task details could be extracted from the provided text.');
+        return;
+      }
+      notify.success('Task details generated. Review and adjust below.');
+
+      const targetProjectId = selectedProjectId || projects[0]?._id || '';
+      const targetProject =
+        projects.find((p) => p._id === targetProjectId) || null;
+      const defaultSprint =
+        targetProject?.sprint?._id || targetProject?.sprint || '';
+
+      const mins = suggestion.estimatedDuration || 30;
+      let estimatedDuration = mins;
+      let durationUnit = 'minutes';
+      if (mins >= 1440 && mins % 1440 === 0) {
+        estimatedDuration = mins / 1440;
+        durationUnit = 'days';
+      } else if (mins >= 60 && mins % 60 === 0) {
+        estimatedDuration = mins / 60;
+        durationUnit = 'hours';
+      }
+
+      setAiSuggestion({
+        ...suggestion,
+        project: targetProjectId,
+        sprint: suggestion.sprint || defaultSprint,
+        assignedUser:
+          suggestion.assignedUser ||
+          (scope === 'personal' ? user?._id || '' : ''),
+        estimatedDuration,
+        durationUnit,
+      });
+      setAiInput('');
+    },
+  });
+
+  const handleProjectChange = (nextProjectId) => {
+    setSelectedProjectId(nextProjectId);
+    setNewTask((prev) => ({
+      ...prev,
+      project: nextProjectId,
+      sprint: '',
+      assignedUser: scope === 'personal' ? user?._id || '' : '',
+    }));
+  };
+
+  const handleCreateTask = async (taskData) => {
+    const projectId = taskData.project || selectedProjectId || projects[0]?._id;
+    if (!projectId) {
+      notify.error('Please select a project before creating a task.');
+      return;
+    }
+
+    try {
+      await createTask({ ...taskData, project: projectId });
+      setShowTaskForm(false);
+      setShowAiInput(false);
+      setAiSuggestion(null);
+      setNewTask(
+        createEmptyTask(
+          projectId,
+          scope === 'personal' ? user?._id || '' : ''
+        )
+      );
+    } catch {
+      // Error toast is handled by createTaskMutation
+    }
+  };
 
   const [page, setPage] = useState(1);
   const [prevFilterKey, setPrevFilterKey] = useState(
@@ -61,12 +234,43 @@ const MyTasks = () => {
     setPage(1);
   }
 
+  // Synchronize external URL changes (e.g. clicking Task Board in Sidebar while already on /my-tasks)
+  useEffect(() => {
+    const currentQuery = searchParams.toString();
+    if (
+      lastSyncedQueryRef.current !== null &&
+      currentQuery === lastSyncedQueryRef.current
+    ) {
+      return;
+    }
+
+    const nextFilter = searchParams.get('filter') || 'active';
+    const nextUserId = searchParams.get('userId');
+    const nextScope = nextUserId
+      ? 'workspace'
+      : searchParams.get('scope') || 'personal';
+    const nextView =
+      searchParams.get('view') ||
+      (nextScope === 'workspace' ? 'list' : 'grid');
+
+    setFilter(nextFilter);
+    setScope(nextScope);
+    setViewMode(nextView === 'list' ? 'list' : 'grid');
+  }, [searchParams, setFilter, setScope]);
+
   // Synchronize state with URL parameters
   useEffect(() => {
     const params = { filter, scope };
     if (queryUserId) params.userId = queryUserId;
-    if (viewMode === 'list') params.view = 'list';
-    setSearchParams(params);
+    if (viewMode === 'list') {
+      params.view = 'list';
+    } else if (scope === 'workspace') {
+      params.view = 'grid';
+    }
+    const nextQuery = new URLSearchParams(params).toString();
+    if (lastSyncedQueryRef.current === nextQuery) return;
+    lastSyncedQueryRef.current = nextQuery;
+    setSearchParams(params, { replace: true });
   }, [filter, scope, viewMode, queryUserId, setSearchParams]);
 
   const totalPages = Math.max(1, Math.ceil(tasks.length / CARDS_PER_PAGE));
@@ -236,27 +440,136 @@ const MyTasks = () => {
           </p>
         </div>
 
-        {/* Scope Switcher: My Tasks vs Workspace Tasks */}
-        <div className="flex bg-background-elevated border border-border-subtle rounded-lg p-0.5 shrink-0 gap-1">
-          {[
-            { id: 'personal', label: 'My Tasks' },
-            { id: 'workspace', label: 'Workspace Tasks' },
-          ].map((s) => (
+        {/* Right Header Actions: Scope Switcher + Task Creation */}
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
+          {/* Scope Switcher: My Tasks vs Workspace Tasks */}
+          <div className="flex bg-background-elevated border border-border-subtle rounded-lg p-0.5 shrink-0 gap-1">
+            {[
+              { id: 'personal', label: 'My Tasks' },
+              { id: 'workspace', label: 'Workspace Tasks' },
+            ].map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`rounded-md text-xs font-medium transition-all whitespace-nowrap px-3.5 py-1.5 cursor-pointer ${
+                  scope === s.id
+                    ? 'bg-card text-text border border-border-subtle shadow-sm font-semibold'
+                    : 'text-text-subtle hover:text-text hover:bg-card/40'
+                }`}
+                onClick={() => setScope(s.id)}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
             <button
-              key={s.id}
               type="button"
-              className={`rounded-md text-xs font-medium transition-all whitespace-nowrap px-3.5 py-1.5 cursor-pointer ${
-                scope === s.id
-                  ? 'bg-card text-text border border-border-subtle shadow-sm font-semibold'
-                  : 'text-text-subtle hover:text-text hover:bg-card/40'
+              aria-label={
+                showAiInput
+                  ? 'Close task generator'
+                  : 'Generate tasks with AI'
+              }
+              title={
+                showAiInput
+                  ? 'Close task generator'
+                  : 'Generate tasks from text with AI'
+              }
+              onClick={() => {
+                const next = !showAiInput;
+                setShowAiInput(next);
+                if (next) setShowTaskForm(false);
+              }}
+              className={`h-9 px-3.5 rounded-lg border text-xs font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
+                showAiInput
+                  ? 'bg-primary/10 text-primary border-primary/40'
+                  : 'bg-card text-text border-border-subtle hover:bg-background-elevated'
               }`}
-              onClick={() => setScope(s.id)}
             >
-              {s.label}
+              {showAiInput ? (
+                <X size={14} />
+              ) : (
+                <Sparkles size={14} className="text-secondary" />
+              )}
+              <span>{showAiInput ? 'Close AI' : 'Generate tasks'}</span>
             </button>
-          ))}
+
+            <button
+              type="button"
+              aria-label={
+                showTaskForm ? 'Close new task form' : 'Create new task'
+              }
+              title={showTaskForm ? 'Close new task form' : 'Create a new task'}
+              onClick={() => {
+                const next = !showTaskForm;
+                setShowTaskForm(next);
+                if (next) {
+                  setShowAiInput(false);
+                  if (scope === 'personal' && user?._id && !newTask.assignedUser) {
+                    setNewTask((prev) => ({
+                      ...prev,
+                      assignedUser: user._id,
+                    }));
+                  }
+                }
+              }}
+              className={`h-9 px-4 rounded-lg border font-medium text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm whitespace-nowrap ${
+                showTaskForm
+                  ? 'bg-status-error/10 text-status-error border-status-error/40 hover:bg-status-error/20'
+                  : 'bg-primary text-background-dark border-primary hover:bg-primary/90 font-semibold'
+              }`}
+            >
+              {showTaskForm ? (
+                <X size={14} />
+              ) : (
+                <Plus size={14} strokeWidth={2.5} />
+              )}
+              <span>{showTaskForm ? 'Close' : 'New task'}</span>
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Dynamic Task Creation Panels */}
+      {(showAiInput || showTaskForm) && (
+        <div className="space-y-6">
+          {showAiInput && (
+            <AIExtractionPanel
+              aiInput={aiInput}
+              setAiInput={setAiInput}
+              handleAiExtract={() => aiExtractMutation.mutate(aiInput)}
+              isAiProcessing={aiExtractMutation.isPending}
+              aiSuggestion={aiSuggestion}
+              setAiSuggestion={setAiSuggestion}
+              handleCreateTask={handleCreateTask}
+              project={selectedProject}
+              projects={projects}
+              projectsLoading={projectsQuery.isLoading}
+              selectedProjectId={selectedProjectId}
+              onProjectChange={handleProjectChange}
+              sprints={filteredSprints}
+              onCancel={() => setShowAiInput(false)}
+              isCreatingTask={isCreatingTask}
+            />
+          )}
+
+          {showTaskForm && (
+            <TaskForm
+              newTask={newTask}
+              setNewTask={setNewTask}
+              handleCreateTask={handleCreateTask}
+              sprints={filteredSprints}
+              projects={projects}
+              projectsLoading={projectsQuery.isLoading}
+              onProjectChange={handleProjectChange}
+              members={selectedProject?.members || []}
+              onCancel={() => setShowTaskForm(false)}
+              isLoading={isCreatingTask}
+            />
+          )}
+        </div>
+      )}
 
       {/* Task Toolbar: Search, Filters, Live Count, View Switcher */}
       <div className="bg-card border border-border-subtle rounded-xl p-3 flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center shadow-sm">
@@ -378,7 +691,7 @@ const MyTasks = () => {
                       Task Title
                     </th>
                     <th className="px-4 py-3 text-xs font-semibold text-text-subtle">
-                      Project
+                      Sprint
                     </th>
                     <th className="px-4 py-3 text-xs font-semibold text-text-subtle">
                       Priority
@@ -432,8 +745,8 @@ const MyTasks = () => {
                         </td>
                         <td className="px-4 py-3 text-text-subtle whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
-                            <FolderKanban size={13} className="text-text-subtle/80" />
-                            <span>{task.project?.name || 'General'}</span>
+                            <Layers size={13} className="text-text-subtle/80" />
+                            <span>{task.sprint?.name || 'Backlog'}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
