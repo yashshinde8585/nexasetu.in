@@ -21,11 +21,25 @@ const TaskForm = ({
   setNewTask,
   handleCreateTask,
   sprints = [],
+  projects = null,
+  projectsLoading = false,
+  onProjectChange = null,
+  members = null,
   onCancel,
   isLoading = false,
 }) => {
   const { user } = useAuth();
   const [uploading, setUploading] = React.useState(false);
+  const titleInputId = React.useId();
+  const descriptionInputId = React.useId();
+  const projectSelectId = React.useId();
+  const sprintSelectId = React.useId();
+  const assigneeSelectId = React.useId();
+  const showProjectSelect = Array.isArray(projects);
+  const showAssigneeSelect = Array.isArray(members) || showProjectSelect;
+  const assignableMembers = (members || []).filter(
+    (m) => m.role !== 'WORKSPACE_ADMIN'
+  );
 
   const handleFileChange = async (e) => {
     const files = Array.from(e.target.files);
@@ -76,70 +90,199 @@ const TaskForm = ({
         }}
         className="space-y-6"
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Left Column: Core Identity */}
+        <div>
+          <label
+            htmlFor={titleInputId}
+            className="block text-sm font-medium text-text-subtle mb-1.5 ml-0.5"
+          >
+            Task Title <span className="text-status-error">*</span>
+          </label>
+          <input
+            id={titleInputId}
+            name="title"
+            type="text"
+            className="w-full min-h-[48px] bg-background-elevated border border-border-subtle text-text px-4 py-3 rounded-lg focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-colors text-sm sm:text-base font-medium placeholder:text-text-subtle"
+            placeholder="e.g., Implement authentication middleware"
+            value={newTask.title}
+            onChange={(e) =>
+              setNewTask({ ...newTask, title: e.target.value })
+            }
+            required
+            autoFocus
+          />
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr] gap-6 items-start">
+          {/* Left Column: Description & Sprint / Project */}
           <div className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-text-subtle mb-1.5 ml-0.5">
-                Task Title <span className="text-status-error">*</span>
-              </label>
-              <input
-                type="text"
-                className="w-full bg-background-elevated border border-border-subtle text-text px-3.5 py-2.5 rounded-lg focus:border-primary focus:outline-none transition-colors text-xs font-medium placeholder:text-text-subtle"
-                placeholder="e.g., Implement authentication middleware"
-                value={newTask.title}
-                onChange={(e) =>
-                  setNewTask({ ...newTask, title: e.target.value })
-                }
-                required
-                autoFocus
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-text-subtle mb-1.5 ml-0.5">
-                Sprint
-              </label>
-              <div className="relative">
-                <select
-                  className="w-full bg-background-elevated border border-border-subtle text-text px-3.5 py-2.5 rounded-lg focus:border-primary focus:outline-none transition-colors cursor-pointer text-xs font-medium appearance-none"
-                  value={newTask.sprint || ''}
-                  onChange={(e) =>
-                    setNewTask({ ...newTask, sprint: e.target.value })
-                  }
+            {showProjectSelect && (
+              <div>
+                <label
+                  htmlFor={projectSelectId}
+                  className="block text-xs font-medium text-text-subtle mb-1.5 ml-0.5"
                 >
-                  <option value="" className="bg-card text-text">
-                    No sprint selected (Backlog)
-                  </option>
-                  {(sprints || []).map((sprint) => (
-                    <option
-                      key={sprint._id}
-                      value={sprint._id}
-                      className="bg-card text-text"
-                    >
-                      {sprint.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-subtle">
-                  <div className="w-1.5 h-1.5 border-r border-b border-current rotate-45" />
+                  Project <span className="text-status-error">*</span>
+                </label>
+                <div className="relative">
+                  <select
+                    id={projectSelectId}
+                    name="project"
+                    required
+                    disabled={projectsLoading || projects.length === 0}
+                    className="w-full bg-background-elevated border border-border-subtle text-text px-3.5 py-2.5 rounded-lg focus:border-primary focus:outline-none transition-colors cursor-pointer text-xs font-medium appearance-none disabled:opacity-60 disabled:cursor-not-allowed"
+                    value={newTask.project || ''}
+                    onChange={(e) => {
+                      const nextProjectId = e.target.value;
+                      if (onProjectChange) {
+                        onProjectChange(nextProjectId);
+                      } else {
+                        setNewTask({
+                          ...newTask,
+                          project: nextProjectId,
+                          sprint: '',
+                          assignedUser: '',
+                        });
+                      }
+                    }}
+                  >
+                    {projectsLoading ? (
+                      <option value="" className="bg-card text-text">
+                        Loading projects...
+                      </option>
+                    ) : projects.length === 0 ? (
+                      <option value="" className="bg-card text-text">
+                        No projects available
+                      </option>
+                    ) : (
+                      <>
+                        <option value="" className="bg-card text-text">
+                          Select a project
+                        </option>
+                        {projects.map((proj) => (
+                          <option
+                            key={proj._id}
+                            value={proj._id}
+                            className="bg-card text-text"
+                          >
+                            {proj.key ? `${proj.name} (${proj.key})` : proj.name}
+                          </option>
+                        ))}
+                      </>
+                    )}
+                  </select>
+                  <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-subtle">
+                    <div className="w-1.5 h-1.5 border-r border-b border-current rotate-45" />
+                  </div>
                 </div>
+                {!projectsLoading && projects.length === 0 && (
+                  <p className="mt-1.5 text-xs text-status-warning">
+                    Create or join a project first before creating tasks.
+                  </p>
+                )}
               </div>
-            </div>
+            )}
 
             <div>
-              <label className="block text-xs font-medium text-text-subtle mb-1.5 ml-0.5">
+              <label
+                htmlFor={descriptionInputId}
+                className="block text-sm font-medium text-text-subtle mb-1.5 ml-0.5"
+              >
                 Task Description
               </label>
               <textarea
-                className="w-full bg-background-elevated border border-border-subtle text-text px-3.5 py-2.5 rounded-lg focus:border-primary focus:outline-none transition-colors text-xs placeholder:text-text-subtle resize-none leading-relaxed"
-                rows="4"
+                id={descriptionInputId}
+                name="description"
+                className="w-full min-h-[210px] sm:min-h-[240px] max-h-[420px] field-sizing-content bg-background-elevated border border-border-subtle text-text px-4 py-3 rounded-lg focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-colors text-sm placeholder:text-text-subtle resize-y leading-relaxed"
+                rows={8}
                 placeholder="Add a detailed description or acceptance criteria..."
                 value={newTask.description}
                 onChange={(e) =>
                   setNewTask({ ...newTask, description: e.target.value })
                 }
               />
+            </div>
+
+            <div
+              className={`grid grid-cols-1 ${
+                showAssigneeSelect ? 'sm:grid-cols-2' : ''
+              } gap-4`}
+            >
+              <div>
+                <label
+                  htmlFor={sprintSelectId}
+                  className="block text-xs font-medium text-text-subtle mb-1.5 ml-0.5"
+                >
+                  Sprint
+                </label>
+                <div className="relative">
+                  <select
+                    id={sprintSelectId}
+                    name="sprint"
+                    className="w-full bg-background-elevated border border-border-subtle text-text px-3.5 py-2.5 rounded-lg focus:border-primary focus:outline-none transition-colors cursor-pointer text-xs font-medium appearance-none"
+                    value={newTask.sprint || ''}
+                    onChange={(e) =>
+                      setNewTask({ ...newTask, sprint: e.target.value })
+                    }
+                  >
+                    <option value="" className="bg-card text-text">
+                      No sprint selected (Backlog)
+                    </option>
+                    {(sprints || []).map((sprint) => (
+                      <option
+                        key={sprint._id}
+                        value={sprint._id}
+                        className="bg-card text-text"
+                      >
+                        {sprint.name}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-subtle">
+                    <div className="w-1.5 h-1.5 border-r border-b border-current rotate-45" />
+                  </div>
+                </div>
+              </div>
+
+              {showAssigneeSelect && (
+                <div>
+                  <label
+                    htmlFor={assigneeSelectId}
+                    className="block text-xs font-medium text-text-subtle mb-1.5 ml-0.5"
+                  >
+                    Assignee
+                  </label>
+                  <div className="relative">
+                    <select
+                      id={assigneeSelectId}
+                      name="assignedUser"
+                      className="w-full bg-background-elevated border border-border-subtle text-text px-3.5 py-2.5 rounded-lg focus:border-primary focus:outline-none transition-colors cursor-pointer text-xs font-medium appearance-none"
+                      value={newTask.assignedUser || ''}
+                      onChange={(e) =>
+                        setNewTask({
+                          ...newTask,
+                          assignedUser: e.target.value,
+                        })
+                      }
+                    >
+                      <option value="" className="bg-card text-text">
+                        Unassigned
+                      </option>
+                      {assignableMembers.map((member) => (
+                        <option
+                          key={member._id}
+                          value={member._id}
+                          className="bg-card text-text"
+                        >
+                          {member.name}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-subtle">
+                      <div className="w-1.5 h-1.5 border-r border-b border-current rotate-45" />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -451,7 +594,11 @@ const TaskForm = ({
           )}
           <button
             type="submit"
-            disabled={isLoading || !newTask.title?.trim()}
+            disabled={
+              isLoading ||
+              !newTask.title?.trim() ||
+              (showProjectSelect && !newTask.project)
+            }
             className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-background-dark font-semibold py-2.5 px-6 rounded-lg transition-colors text-xs active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             {isLoading ? 'Creating task...' : 'Create Task'}
