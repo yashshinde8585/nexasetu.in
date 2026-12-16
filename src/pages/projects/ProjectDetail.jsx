@@ -236,7 +236,7 @@ const ProjectDetail = () => {
       }
     >
       <div className="min-h-screen bg-background text-text px-3 sm:px-4 lg:px-6 py-4">
-        <div className="w-full space-y-6 max-w-7xl mx-auto">
+        <div className="w-full space-y-5 max-w-screen-2xl mx-auto">
           {/* --- Project Restrictions Banner --- */}
           {activeStabilize && (
             <div className="bg-status-error/10 border border-status-error/30 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -265,10 +265,10 @@ const ProjectDetail = () => {
           )}
 
           {/* Header */}
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 pb-6 border-b border-border-subtle">
-            <div className="space-y-4 flex-1 w-full">
+          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-4 border-b border-border-subtle">
+            <div className="space-y-1.5 flex-1 min-w-0 w-full">
               {/* Project Title & Context */}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-xl sm:text-2xl font-bold text-text tracking-tight">
                   {project?.name || (isTicketView ? 'Project Tickets' : 'Project Workspace')}
                 </h1>
@@ -289,81 +289,80 @@ const ProjectDetail = () => {
                   {project.description}
                 </p>
               )}
+            </div>
 
-              <div className="flex flex-wrap items-center gap-4 pt-1">
-                <div
-                  className="flex flex-col gap-1.5 relative"
-                  onClick={(e) => e.stopPropagation()}
+            <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0">
+              {/* Active Sprint Selector */}
+              <div
+                className="relative"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  aria-label="Active sprint selector"
+                  disabled={isProjectLocked}
+                  onClick={() =>
+                    setActiveDropdown(
+                      activeDropdown === 'sprint' ? null : 'sprint'
+                    )
+                  }
+                  className={`h-10 sm:h-9 px-3 rounded-lg flex items-center gap-2 bg-card border border-border-subtle hover:bg-background-elevated text-text text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${isProjectLocked ? 'opacity-40 cursor-not-allowed' : ''}`}
                 >
-                  <span className="text-xs font-medium text-text-subtle">
-                    Active Sprint
+                  <Calendar size={14} className="text-primary shrink-0" />
+                  <span className="text-text-subtle hidden sm:inline">
+                    Sprint:
                   </span>
-                  <button
-                    type="button"
-                    aria-label="Active sprint selector"
-                    disabled={isProjectLocked}
-                    onClick={() =>
-                      setActiveDropdown(
-                        activeDropdown === 'sprint' ? null : 'sprint'
-                      )
-                    }
-                    className={`flex items-center gap-2 bg-card border border-border-subtle px-3 py-1.5 rounded-lg hover:bg-background-elevated text-text transition-colors group ${isProjectLocked ? 'opacity-40 cursor-not-allowed' : ''}`}
-                  >
-                    <Calendar size={14} className="text-primary" />
-                    <span className="text-xs font-medium text-text">
-                      {sprints?.find((s) => s._id === project?.sprint)?.name ||
-                        'No sprint'}
-                    </span>
-                    {!isProjectLocked && (
-                      <ChevronDown
-                        size={14}
-                        className={`text-text-subtle transition-transform ${activeDropdown === 'sprint' ? 'rotate-180' : ''}`}
-                      />
-                    )}
-                  </button>
+                  <span className="text-text font-medium truncate max-w-[140px]">
+                    {sprints?.find((s) => s._id === project?.sprint)?.name ||
+                      'No sprint'}
+                  </span>
+                  {!isProjectLocked && (
+                    <ChevronDown
+                      size={14}
+                      className={`text-text-subtle shrink-0 transition-transform ${activeDropdown === 'sprint' ? 'rotate-180' : ''}`}
+                    />
+                  )}
+                </button>
 
-                  {activeDropdown === 'sprint' && !isProjectLocked && (
-                    <div className="absolute top-full left-0 mt-2 w-64 bg-card border border-border-subtle rounded-xl shadow-xl z-[70] overflow-hidden">
-                      <div className="p-1.5 max-h-[260px] overflow-y-auto space-y-1">
+                {activeDropdown === 'sprint' && !isProjectLocked && (
+                  <div className="absolute top-full left-0 lg:left-auto lg:right-0 mt-2 w-64 max-w-[calc(100vw-32px)] bg-card border border-border-subtle rounded-xl shadow-xl z-[70] overflow-hidden">
+                    <div className="p-1.5 max-h-[260px] overflow-y-auto space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateProjectMutation.mutate({ sprint: null });
+                          setActiveDropdown(null);
+                        }}
+                        className={`w-full text-left px-3 py-2 text-xs font-medium rounded-lg transition-colors ${
+                          !project?.sprint
+                            ? 'bg-primary text-background-dark font-semibold'
+                            : 'text-text-subtle hover:bg-background-elevated hover:text-text'
+                        }`}
+                      >
+                        No sprint selected
+                      </button>
+                      {(sprints || []).map((s) => (
                         <button
+                          key={s._id}
                           type="button"
                           onClick={() => {
-                            updateProjectMutation.mutate({ sprint: null });
+                            updateProjectMutation.mutate({ sprint: s._id });
                             setActiveDropdown(null);
                           }}
                           className={`w-full text-left px-3 py-2 text-xs font-medium rounded-lg transition-colors ${
-                            !project?.sprint
+                            project?.sprint === s._id
                               ? 'bg-primary text-background-dark font-semibold'
                               : 'text-text-subtle hover:bg-background-elevated hover:text-text'
                           }`}
                         >
-                          No sprint selected
+                          {s.name}
                         </button>
-                        {(sprints || []).map((s) => (
-                          <button
-                            key={s._id}
-                            type="button"
-                            onClick={() => {
-                              updateProjectMutation.mutate({ sprint: s._id });
-                              setActiveDropdown(null);
-                            }}
-                            className={`w-full text-left px-3 py-2 text-xs font-medium rounded-lg transition-colors ${
-                              project?.sprint === s._id
-                                ? 'bg-primary text-background-dark font-semibold'
-                                : 'text-text-subtle hover:bg-background-elevated hover:text-text'
-                            }`}
-                          >
-                            {s.name}
-                          </button>
-                        ))}
-                      </div>
+                      ))}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
               <button
                 type="button"
                 aria-label={ui.showAiInput ? 'Close task generator' : isTicketView ? 'Generate tickets with AI' : 'Generate tasks with AI'}
@@ -375,8 +374,12 @@ const ProjectDetail = () => {
                       : 'Generate tasks from text with AI'
                 }
                 disabled={isProjectLocked}
-                onClick={() => ui.setShowAiInput(!ui.showAiInput)}
-                className={`flex-1 sm:flex-initial h-10 sm:h-9 px-3.5 rounded-lg border text-xs font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer ${isProjectLocked ? 'opacity-40 cursor-not-allowed' : ''} ${
+                onClick={() => {
+                  const next = !ui.showAiInput;
+                  ui.setShowAiInput(next);
+                  if (next) ui.setShowTaskForm(false);
+                }}
+                className={`flex-1 sm:flex-initial h-10 sm:h-9 px-3.5 rounded-lg border text-xs font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${isProjectLocked ? 'opacity-40 cursor-not-allowed' : ''} ${
                   ui.showAiInput
                     ? 'bg-primary/10 text-primary border-primary/40'
                     : 'bg-card text-text border-border-subtle hover:bg-background-elevated'
@@ -403,8 +406,12 @@ const ProjectDetail = () => {
                         : 'Create a new task'
                 }
                 disabled={isProjectLocked}
-                onClick={() => ui.setShowTaskForm(!ui.showTaskForm)}
-                className={`w-full sm:w-auto h-10 sm:h-9 px-4 rounded-lg border font-medium text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm ${isProjectLocked ? 'opacity-40 cursor-not-allowed' : ''} ${
+                onClick={() => {
+                  const next = !ui.showTaskForm;
+                  ui.setShowTaskForm(next);
+                  if (next) ui.setShowAiInput(false);
+                }}
+                className={`flex-1 sm:flex-initial h-10 sm:h-9 px-4 rounded-lg border font-medium text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm whitespace-nowrap ${isProjectLocked ? 'opacity-40 cursor-not-allowed' : ''} ${
                   ui.showTaskForm
                     ? 'bg-status-error/10 text-status-error border-status-error/40 hover:bg-status-error/20'
                     : 'bg-primary text-background-dark border-primary hover:bg-primary/90 font-semibold'
@@ -697,6 +704,7 @@ const ProjectDetail = () => {
                   <div className="min-w-[1000px]">
                     <TaskTable
                       tasks={paginatedTasks}
+                      sprints={sprints}
                       onTaskClick={(task) => navigate(`/task/${task._id}`)}
                       handleStatusChange={(taskId, status) =>
                         statusMutation.mutate({ taskId, status })

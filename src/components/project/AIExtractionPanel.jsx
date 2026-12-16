@@ -36,12 +36,20 @@ const AIExtractionPanel = ({
   setAiSuggestion,
   handleCreateTask,
   project,
+  projects = null,
+  projectsLoading = false,
+  selectedProjectId = '',
+  onProjectChange = null,
   sprints,
   onCancel,
   isCreatingTask = false,
 }) => {
   const { user } = useAuth();
   const [uploading, setUploading] = React.useState(false);
+  const titleInputId = React.useId();
+  const descriptionInputId = React.useId();
+  const projectSelectId = React.useId();
+  const showProjectSelect = Array.isArray(projects);
 
   const handleFileChange = async (e) => {
     const files = Array.from(e.target.files);
@@ -142,21 +150,84 @@ const AIExtractionPanel = ({
           </div>
 
           <div className="space-y-4">
-            {/* Identity (Title & Priority) */}
-            <div className="grid grid-cols-1 md:grid-cols-[1fr_160px_160px] gap-3">
+            {showProjectSelect && (
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-text-subtle">
+                <label
+                  htmlFor={projectSelectId}
+                  className="block text-xs font-medium text-text-subtle"
+                >
+                  Project <span className="text-status-error">*</span>
+                </label>
+                <select
+                  id={projectSelectId}
+                  name="project"
+                  required
+                  disabled={projectsLoading || projects.length === 0}
+                  className="w-full bg-background-elevated border border-border-subtle text-xs font-medium text-text px-3.5 py-2.5 rounded-lg focus:border-primary focus:outline-none transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  value={aiSuggestion.project || selectedProjectId || ''}
+                  onChange={(e) => {
+                    const nextProjectId = e.target.value;
+                    if (onProjectChange) {
+                      onProjectChange(nextProjectId);
+                    }
+                    setAiSuggestion({
+                      ...aiSuggestion,
+                      project: nextProjectId,
+                      sprint: '',
+                      assignedUser: '',
+                    });
+                  }}
+                >
+                  {projectsLoading ? (
+                    <option value="" className="bg-card text-text">
+                      Loading projects...
+                    </option>
+                  ) : projects.length === 0 ? (
+                    <option value="" className="bg-card text-text">
+                      No projects available
+                    </option>
+                  ) : (
+                    <>
+                      <option value="" className="bg-card text-text">
+                        Select a project
+                      </option>
+                      {projects.map((proj) => (
+                        <option
+                          key={proj._id}
+                          value={proj._id}
+                          className="bg-card text-text"
+                        >
+                          {proj.key ? `${proj.name} (${proj.key})` : proj.name}
+                        </option>
+                      ))}
+                    </>
+                  )}
+                </select>
+              </div>
+            )}
+
+            {/* Identity (Title & Priority) */}
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label
+                  htmlFor={titleInputId}
+                  className="block text-sm font-medium text-text-subtle"
+                >
                   Task Title
                 </label>
                 <input
+                  id={titleInputId}
+                  name="title"
                   type="text"
-                  className="w-full bg-background-elevated border border-border-subtle text-xs font-medium text-text px-3.5 py-2.5 rounded-lg focus:border-primary focus:outline-none transition-colors"
+                  className="w-full min-h-[46px] bg-background-elevated border border-border-subtle text-sm sm:text-base font-medium text-text px-4 py-2.5 rounded-lg focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-colors"
                   value={aiSuggestion.title}
                   onChange={(e) =>
                     setAiSuggestion({ ...aiSuggestion, title: e.target.value })
                   }
                 />
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
               <div className="space-y-1">
                 <label className="block text-xs font-medium text-text-subtle">
@@ -218,15 +289,22 @@ const AIExtractionPanel = ({
                   </option>
                 </select>
               </div>
+              </div>
             </div>
 
             {/* Context (Description) */}
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-text-subtle">
+              <label
+                htmlFor={descriptionInputId}
+                className="block text-sm font-medium text-text-subtle"
+              >
                 Task Description
               </label>
               <textarea
-                className="w-full bg-background-elevated border border-border-subtle text-xs text-text px-3.5 py-2.5 rounded-lg focus:border-primary focus:outline-none transition-colors h-[120px] resize-none leading-relaxed"
+                id={descriptionInputId}
+                name="description"
+                rows={6}
+                className="w-full min-h-[160px] sm:min-h-[180px] max-h-[360px] field-sizing-content bg-background-elevated border border-border-subtle text-sm text-text px-4 py-3 rounded-lg focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-colors resize-y leading-relaxed"
                 value={aiSuggestion.description}
                 onChange={(e) =>
                   setAiSuggestion({
@@ -443,7 +521,11 @@ const AIExtractionPanel = ({
             </button>
             <Button
               onClick={() => handleCreateTask(aiSuggestion)}
-              disabled={isCreatingTask}
+              disabled={
+                isCreatingTask ||
+                !aiSuggestion.title?.trim() ||
+                (showProjectSelect && !(aiSuggestion.project || selectedProjectId))
+              }
               variant="primary"
               className="w-full sm:w-auto h-10 px-6 text-xs font-semibold bg-primary text-background-dark border-none hover:bg-primary/90 transition-colors flex items-center justify-center gap-1.5"
             >

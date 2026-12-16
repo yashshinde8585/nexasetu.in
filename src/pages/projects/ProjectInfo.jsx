@@ -222,8 +222,6 @@ const ProjectInfo = () => {
     burndownLoading = false,
     aiPlan = null,
     aiPlanLoading = false,
-    aiHealth = null,
-    aiHealthLoading = false,
     startSprint,
     startSprintLoading = false,
     completeSprint,
@@ -844,8 +842,6 @@ const ProjectInfo = () => {
                       onEditSprint={() => setShowEditModal(true)}
                       onDeleteSprint={handleDeleteSprint}
                       onNavigateTab={handleTabChange}
-                      aiHealth={aiHealth}
-                      aiHealthLoading={aiHealthLoading}
                     />
                   )}
                 </div>

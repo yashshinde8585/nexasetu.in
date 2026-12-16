@@ -245,7 +245,7 @@ const Sidebar = ({ isOpen, onClose }) => {
                 name: 'Task Board',
                 path: user?.assignedProjectId
                   ? `/project/${user.assignedProjectId._id || user.assignedProjectId}`
-                  : '/my-tasks?scope=workspace',
+                  : '/my-tasks?filter=active&scope=workspace&view=list',
                 icon: <Box size={18} />,
               },
               {

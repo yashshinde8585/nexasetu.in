@@ -1,9 +1,56 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import TaskService from '../api/taskApi';
+import MetricsService from '../api/metricsApi';
+import notify from '../services/toastService';
 import { TASK_STATUS } from '../constants';
 
 import { useAuth } from '../context/AuthContext';
+
+const buildCreateTaskPayload = (task) => {
+  let estimatedDuration = Number(task.estimatedDuration);
+  if (Number.isNaN(estimatedDuration) || estimatedDuration < 0) {
+    estimatedDuration = 30;
+  }
+  if (task.durationUnit === 'hours') {
+    estimatedDuration *= 60;
+  } else if (task.durationUnit === 'days') {
+    estimatedDuration *= 1440;
+  }
+
+  const normalizeDate = (value) => {
+    if (!value) return undefined;
+    return value instanceof Date ? value.toISOString() : String(value);
+  };
+
+  const payload = {
+    title: task.title?.trim() || '',
+    project: task.project,
+    status: task.status || TASK_STATUS.TODO,
+    priority: task.priority || 'medium',
+    type: task.type || 'task',
+    durationUnit: task.durationUnit || 'minutes',
+    estimatedDuration,
+    assignedUser: task.assignedUser || null,
+    sprint: task.sprint || null,
+  };
+
+  if (task.description !== undefined) {
+    payload.description = task.description;
+  }
+  const dueDate = normalizeDate(task.dueDate);
+  if (dueDate) payload.dueDate = dueDate;
+  const startDate = normalizeDate(task.startDate);
+  if (startDate) payload.startDate = startDate;
+  if (task.storyPoints !== undefined) {
+    payload.storyPoints = task.storyPoints;
+  }
+  if (Array.isArray(task.attachments) && task.attachments.length > 0) {
+    payload.attachments = task.attachments;
+  }
+
+  return payload;
+};
 
 // Custom hook managing task querying, state filtration, search indexing, and status updates
 // across personal or workspace dashboard scopes.
@@ -96,6 +143,34 @@ export const useTasks = (
     }
   };
 
+  const createTaskMutation = useMutation({
+    mutationFn: (taskData) =>
+      TaskService.createTask(buildCreateTaskPayload(taskData)),
+    onError: (err) => {
+      notify.error(err, {
+        fallback: 'Could not create task. Please try again.',
+      });
+    },
+    onSuccess: (res, variables) => {
+      const createdTask = res.data?.task || res.task;
+      MetricsService.trackTaskCreated(createdTask?._id, createdTask?.title);
+      notify.success(
+        createdTask?.title
+          ? `Created task: ${createdTask.title}`
+          : 'Task created successfully.'
+      );
+      queryClient.invalidateQueries({ queryKey: ['my-tasks'] });
+      if (variables?.project) {
+        queryClient.invalidateQueries({ queryKey: ['tasks', variables.project] });
+        queryClient.invalidateQueries({
+          queryKey: ['analytics', variables.project],
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['sprint-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+    },
+  });
+
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
       let matchesFilter =
@@ -114,7 +189,8 @@ export const useTasks = (
 
       const matchesSearch =
         t.title.toLowerCase().includes(search.toLowerCase()) ||
-        t.project?.name?.toLowerCase().includes(search.toLowerCase());
+        t.project?.name?.toLowerCase().includes(search.toLowerCase()) ||
+        t.sprint?.name?.toLowerCase().includes(search.toLowerCase());
 
       const matchesUser =
         !userId || t.assignedUser === userId || t.assignedUser?._id === userId;
@@ -135,6 +211,8 @@ export const useTasks = (
     search,
     setSearch,
     handleStatusChange,
+    createTask: createTaskMutation.mutateAsync,
+    isCreatingTask: createTaskMutation.isPending,
     refreshTasks: refetch,
   };
 };
