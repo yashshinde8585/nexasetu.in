@@ -5,9 +5,21 @@ const SOCKET_URL = import.meta.env.VITE_BACKEND_URL || '';
 export let socket = null;
 
 let getToken = async () => localStorage.getItem('token');
+const joinedTasks = new Set();
+const joinedProjects = new Set();
 
 export const setTokenGetter = (fn) => {
   getToken = fn;
+};
+
+const rejoinRooms = () => {
+  if (!socket?.connected) return;
+  joinedTasks.forEach((taskId) => {
+    socket.emit('join_task', taskId);
+  });
+  joinedProjects.forEach((projectId) => {
+    socket.emit('join_project', projectId);
+  });
 };
 
 export const connect = (explicitToken = null) => {
@@ -31,46 +43,54 @@ export const connect = (explicitToken = null) => {
     reconnectionDelay: 2000,
     reconnectionDelayMax: 10000,
     timeout: 20000,
-    transports: ['websocket', 'polling'], // Prioritize websocket but fall back to polling if blocked
+    transports: ['websocket', 'polling'],
   });
 
   socket.on('connect_error', (err) => {
-    console.error(`[REAL-TIME SYNC] Connection error: ${err.message}`);
+    console.error(`[SOCKET] Connection error: ${err.message}`);
   });
 
   socket.on('connect', () => {
-    console.log(`[REAL-TIME SYNC] Strategist terminal connected: ${socket.id}`);
-  });
-
-  socket.on('disconnect', () => {
-    console.log(`[REAL-TIME SYNC] Strategist terminal disconnected`);
+    rejoinRooms();
   });
 };
 
 export const joinMission = (taskId) => {
   if (!taskId) return;
+  const id = taskId.toString();
+  joinedTasks.add(id);
   if (!socket) connect();
-  socket.emit('join_task', taskId.toString());
-  console.debug(`[SOCKET] Joined mission room: ${taskId}`);
+  if (socket?.connected) {
+    socket.emit('join_task', id);
+  }
 };
 
 export const leaveMission = (taskId) => {
-  if (!taskId || !socket) return;
-  socket.emit('leave_task', taskId.toString());
-  console.debug(`[SOCKET] Left mission room: ${taskId}`);
+  if (!taskId) return;
+  const id = taskId.toString();
+  joinedTasks.delete(id);
+  if (socket?.connected) {
+    socket.emit('leave_task', id);
+  }
 };
 
 export const joinProject = (projectId) => {
   if (!projectId) return;
+  const id = projectId.toString();
+  joinedProjects.add(id);
   if (!socket) connect();
-  socket.emit('join_project', projectId.toString());
-  console.debug(`[SOCKET] Joined project room: ${projectId}`);
+  if (socket?.connected) {
+    socket.emit('join_project', id);
+  }
 };
 
 export const leaveProject = (projectId) => {
-  if (!projectId || !socket) return;
-  socket.emit('leave_project', projectId.toString());
-  console.debug(`[SOCKET] Left project room: ${projectId}`);
+  if (!projectId) return;
+  const id = projectId.toString();
+  joinedProjects.delete(id);
+  if (socket?.connected) {
+    socket.emit('leave_project', id);
+  }
 };
 
 export const onEvent = (event, callback) => {
@@ -80,7 +100,11 @@ export const onEvent = (event, callback) => {
 
 export const offEvent = (event, callback) => {
   if (socket) {
-    socket.off(event, callback);
+    if (callback) {
+      socket.off(event, callback);
+    } else {
+      socket.off(event);
+    }
   }
 };
 
@@ -88,11 +112,13 @@ export const onSignal = (callback) => {
   onEvent('new_signal', callback);
 };
 
-export const offSignal = () => {
-  offEvent('new_signal');
+export const offSignal = (callback) => {
+  offEvent('new_signal', callback);
 };
 
 export const disconnect = () => {
+  joinedTasks.clear();
+  joinedProjects.clear();
   if (socket) {
     socket.disconnect();
     socket = null;
